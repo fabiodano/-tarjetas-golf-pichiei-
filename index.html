@@ -4,7 +4,7 @@
 <script>
 /* Versión para usar sin Claude: guarda todo en este teléfono y usa el dictado del navegador. */
 if(!window.claude){(function(){
-window.addEventListener('error',e=>{try{const f=document.getElementById('fb'),t=document.getElementById('fbt');if(f&&t){t.textContent='Error: '+(e.message||'')+' (mandale captura a Claude)';f.hidden=false}}catch(x){}});const VER=21;if(location.protocol.startsWith('http'))fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(j&&+j.v>VER){const k='upd'+j.v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1')}catch(e){}location.replace(location.pathname+'?v='+j.v)}}).catch(()=>{});
+window.addEventListener('error',e=>{try{const f=document.getElementById('fb'),t=document.getElementById('fbt');if(f&&t){t.textContent='Error: '+(e.message||'')+' (mandale captura a Claude)';f.hidden=false}}catch(x){}});const VER=22;if(location.protocol.startsWith('http'))fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(j&&+j.v>VER){const k='upd'+j.v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1')}catch(e){}location.replace(location.pathname+'?v='+j.v)}}).catch(()=>{});
 document.documentElement.dataset.theme='dark';
 document.write('<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@300;900&display=swap" rel="stylesheet"><style>td.par,tr.hr:nth-child(even) td.par,tr.hr.cur td.par,tr.hr.cur:nth-child(even) td.par{background:light-dark(#dfe8e2,#08120c)!important;font-weight:300!important;color:var(--mute)}td.h b{font-weight:900!important;font-size:19px}</style>');
 try{if(localStorage.getItem('campochico-hist')==null)localStorage.setItem('campochico-hist','peto')}catch(e){}
@@ -77,7 +77,7 @@ compact('fj',['n0','n1','n2'],['v0','v1','v2'],['1','2','3']);
 compact('fj2',['w0','w1','w2','w3'],['u0','u1','u2','u3'],['Blanco','Blanco','Verde','Verde']);
 const top=id=>setTimeout(()=>{const f=$i(id);if(f&&!f.hidden)f.scrollIntoView({block:'start',behavior:'smooth'})},50);
 
-(function(){const H=$i('hist'),sel=$i('hsel'),hdn=$i('hdn');if(!H||!sel)return;const sum=document.createElement('p');sum.id='hsum';sum.style.cssText='margin:4px 0 8px;font-size:16px;font-weight:600;color:var(--ink)';H.querySelector('h2').after(sum);
+(function(){const H=$i('hist'),sel=$i('hsel'),hdn=$i('hdn');if(!H||!sel)return;const sum=document.createElement('p');sum.id='hsum';sum.style.cssText='margin:4px 0 8px;font-size:16px;font-weight:600;color:var(--ink)';
  const bk=document.createElement('button');bk.type='button';bk.id='hbk';bk.textContent='Respaldo';if(hdn)hdn.after(bk);
  const rows=()=>Object.keys(all).filter(k=>k.startsWith('historial/')).map(k=>all[k]).filter(v=>v&&+v.golpes>0).sort((a,b)=>b.at-a.at);
  const nm=v=>String(v.nombre||'Peto');
@@ -101,7 +101,7 @@ const sst=document.createElement('style');sst.textContent='#conf .si.sel,#conf2 
  C.addEventListener('click',e=>{const b=e.target.closest('.si');if(!b)return;mark(b.dataset.tr);setTimeout(()=>{C.hidden=false;(window.fbShow||(()=>{}))('Ronda nueva: todo en blanco ✓ Se juega '+b.textContent.trim()+'.',false,5000)},0)});
  R.addEventListener('click',()=>setTimeout(()=>{let tr='ida';try{tr=(JSON.parse(localStorage.getItem(k))||{}).tr||'ida'}catch(e){}const b=C.querySelector('.si[data-tr="'+tr+'"]')||C.querySelector('.si');if(b)b.click()},0))});
 ['fj','fj2'].forEach(id=>{const f=$i(id);if(f)f.addEventListener('submit',()=>setTimeout(()=>(window.fbShow||(()=>{}))('Guardado ✓',false,4000),0))});
-const vv=document.createElement('p');vv.id='ver';vv.textContent='Versión 21';vv.style.cssText='text-align:center;color:var(--mute);font-size:13px;margin:8px 0 96px';document.body.appendChild(vv);['cf','cb'].forEach(id=>{const e=document.getElementById(id);if(e)e.style.display='none'})});
+const vv=document.createElement('p');vv.id='ver';vv.textContent='Versión 22';vv.style.cssText='text-align:center;color:var(--mute);font-size:13px;margin:8px 0 96px';document.body.appendChild(vv);['cf','cb'].forEach(id=>{const e=document.getElementById(id);if(e)e.style.display='none'})});
 })()}
 </script>
 
