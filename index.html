@@ -4,7 +4,8 @@
 <script>
 /* Versión para usar sin Claude: guarda todo en este teléfono y usa el dictado del navegador. */
 if(!window.claude){(function(){
-document.documentElement.dataset.theme='light';
+document.documentElement.dataset.theme='dark';
+document.write('<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@300;900&display=swap" rel="stylesheet"><style>td.par,tr.hr:nth-child(even) td.par,tr.hr.cur td.par,tr.hr.cur:nth-child(even) td.par{background:light-dark(#dfe8e2,#08120c)!important;font-weight:300!important;color:var(--mute)}td.h b{font-weight:900!important;font-size:19px}</style>');
 const KEY='pichiei-datos';let all={};try{all=JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch(e){all={}}
 const subs=new Set();const persist=()=>{try{localStorage.setItem(KEY,JSON.stringify(all))}catch(e){}};
 const fire=()=>setTimeout(()=>subs.forEach(f=>{try{f()}catch(e){}}),0);
@@ -73,7 +74,7 @@ const c1=$i('cj'),c2=$i('cj2');
 if(c1)c1.addEventListener('click',()=>top('fj'));if(c1)c1.addEventListener('click',()=>setTimeout(()=>autoJ(['n0','n1','n2'],['v0','v1','v2'],'fj'),0));
 if(c2)c2.addEventListener('click',()=>top('fj2'));if(c2)c2.addEventListener('click',()=>setTimeout(()=>autoJ(['w0','w1','w2','w3'],['u0','u1','u2','u3'],'fj2'),0));
 ['fj','fj2'].forEach(id=>{const f=$i(id);if(f)f.addEventListener('submit',()=>setTimeout(()=>(window.fbShow||(()=>{}))('Guardado ✓',false,4000),0))});
-const vv=document.createElement('p');vv.id='ver';vv.textContent='Versión 12';vv.style.cssText='text-align:center;color:var(--mute);font-size:13px;margin:8px 0 96px';document.body.appendChild(vv);['cf','cb'].forEach(id=>{const e=document.getElementById(id);if(e)e.style.display='none'})});
+const vv=document.createElement('p');vv.id='ver';vv.textContent='Versión 13';vv.style.cssText='text-align:center;color:var(--mute);font-size:13px;margin:8px 0 96px';document.body.appendChild(vv);['cf','cb'].forEach(id=>{const e=document.getElementById(id);if(e)e.style.display='none'})});
 })()}
 </script>
 
