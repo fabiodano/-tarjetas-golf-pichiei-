@@ -58,7 +58,7 @@ function fillJ(t,ni,vi,form){const r=parseJ(t),fb=window.fbShow||(()=>{});if(!r.
  top(form);fb('Cargado: '+done.join(', ')+'. Revisá y tocá Guardar.',false,14000)}
 function autoJ(ni,vi,form){const rec=$i('rec');if(!rec||rec.hidden)return;window.dictTo=t=>fillJ(t,ni,vi,form);rec.click();(window.fbShow||(()=>{}))('Decí cada nombre y sus golpes de ventaja. Ej: Pachi 2, Pichi 0. Después tocá Terminar.',false,0)}
 
-const cst=document.createElement('style');cst.textContent='#m420 main>.reset:has(#rst),#mn2>.reset:has(#rst2),#m420 main>.reset:has(#cj),#mn2>.reset:has(#cj2){flex:1 1 0!important;min-width:0}#m420 main>.reset:has(#conf:not([hidden])),#mn2>.reset:has(#conf2:not([hidden])){flex:1 1 100%!important}#m420 main>.reset:has(#rst),#mn2>.reset:has(#rst2),#m420 main>.reset:has(#cj),#mn2>.reset:has(#cj2){display:flex;flex-wrap:wrap;gap:8px;align-items:stretch}#rst,#rst2,#cj,#cj2{flex:1 1 100%;width:100%;line-height:1.2;padding:8px 10px!important}#conf,#conf2{flex:1 1 100%}.jt{display:grid;grid-template-columns:auto minmax(0,1fr) 76px;gap:6px 8px;align-items:center;margin:0 0 12px}.jt .jh{font-size:13px;color:var(--mute);font-weight:600}.jt .jg{font-size:13px;color:var(--mute);font-weight:600;white-space:nowrap}.jt input{width:100%;margin:0!important}.jt input[type=number]{text-align:center}.jhid{display:none!important}';document.head.appendChild(cst);
+const cst=document.createElement('style');cst.textContent='.acts{display:grid!important;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;flex:1 1 100%!important;order:1!important}.acts button{width:100%;min-height:48px;line-height:1.2;padding:8px 10px;white-space:normal}.confw{flex:1 1 100%!important;order:2!important;margin:0!important}#conf:not([hidden]),#conf2:not([hidden]){display:block;margin-top:8px}.oldr{display:none!important}.jt{display:grid;grid-template-columns:auto minmax(0,1fr) 76px;gap:6px 8px;align-items:center;margin:0 0 12px}.jt .jh{font-size:13px;color:var(--mute);font-weight:600}.jt .jg{font-size:13px;color:var(--mute);font-weight:600;white-space:nowrap}.jt input{width:100%;margin:0!important}.jt input[type=number]{text-align:center}.jhid{display:none!important}';document.head.appendChild(cst);
 function compact(fid,names,gols,tags){const f=$i(fid);if(!f)return;const box=document.createElement('div');box.className='jt';
  box.innerHTML='<span class="jh"></span><span class="jh">Jugador</span><span class="jh" style="text-align:center">Golpes</span>';
  names.forEach((n,i)=>{const a=$i(n),b=$i(gols[i]);if(!a||!b)return;const la=a.closest('label'),lb=b.closest('label');const t=document.createElement('span');t.className='jg';t.textContent=tags[i];
@@ -67,6 +67,10 @@ function compact(fid,names,gols,tags){const f=$i(fid);if(!f)return;const box=doc
  f.querySelectorAll('.vg').forEach(v=>{if(!v.querySelector('input:not([id^=x])')||[...v.querySelectorAll('label')].every(l=>l.classList.contains('jhid')))v.classList.add('jhid')});
  f.querySelectorAll('p').forEach(x=>{if(/Golpes de ventaja/.test(x.textContent))x.classList.add('jhid')});
  f.insertBefore(box,f.firstChild)}
+function acts(r,c,cf){const R=$i(r),C=$i(c),F=$i(cf);if(!R||!C)return;const rp=R.parentNode,cp=C.parentNode,box=document.createElement('div');box.className='reset acts';rp.parentNode.insertBefore(box,rp);
+ box.appendChild(R);box.appendChild(C);if(F){const w=document.createElement('div');w.className='reset confw';box.parentNode.insertBefore(w,box.nextSibling);w.appendChild(F)}
+ [rp,cp].forEach(x=>{if(x&&!x.querySelector('button,span'))x.classList.add('oldr')})}
+acts('rst','cj','conf');acts('rst2','cj2','conf2');
 compact('fj',['n0','n1','n2'],['v0','v1','v2'],['1','2','3']);
 compact('fj2',['w0','w1','w2','w3'],['u0','u1','u2','u3'],['Blanco','Blanco','Verde','Verde']);
 const top=id=>setTimeout(()=>{const f=$i(id);if(f&&!f.hidden)f.scrollIntoView({block:'start',behavior:'smooth'})},50);
@@ -74,7 +78,7 @@ const c1=$i('cj'),c2=$i('cj2');
 if(c1)c1.addEventListener('click',()=>top('fj'));if(c1)c1.addEventListener('click',()=>setTimeout(()=>autoJ(['n0','n1','n2'],['v0','v1','v2'],'fj'),0));
 if(c2)c2.addEventListener('click',()=>top('fj2'));if(c2)c2.addEventListener('click',()=>setTimeout(()=>autoJ(['w0','w1','w2','w3'],['u0','u1','u2','u3'],'fj2'),0));
 ['fj','fj2'].forEach(id=>{const f=$i(id);if(f)f.addEventListener('submit',()=>setTimeout(()=>(window.fbShow||(()=>{}))('Guardado ✓',false,4000),0))});
-const vv=document.createElement('p');vv.id='ver';vv.textContent='Versión 14';vv.style.cssText='text-align:center;color:var(--mute);font-size:13px;margin:8px 0 96px';document.body.appendChild(vv);['cf','cb'].forEach(id=>{const e=document.getElementById(id);if(e)e.style.display='none'})});
+const vv=document.createElement('p');vv.id='ver';vv.textContent='Versión 15';vv.style.cssText='text-align:center;color:var(--mute);font-size:13px;margin:8px 0 96px';document.body.appendChild(vv);['cf','cb'].forEach(id=>{const e=document.getElementById(id);if(e)e.style.display='none'})});
 })()}
 </script>
 
