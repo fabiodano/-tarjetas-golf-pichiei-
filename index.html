@@ -40,7 +40,27 @@ if(SR&&location.protocol!='file:'){const L={s:[],p:[],f:[]};let r=null,stopRes=n
  stop:()=>new Promise(ok=>{if(!r)return ok();stopRes=ok;try{r.stop()}catch(e){ok()}})}}
 let useKb=false;if(dict){const sd=dict;dict={onState:fn=>{sd.onState(fn);KL.s.push(fn)},onPartial:fn=>{sd.onPartial(fn);KL.p.push(fn)},onFinal:fn=>{sd.onFinal(fn);KL.f.push(fn)},start:()=>useKb?kdict.start():sd.start(),stop:()=>kopen?kdict.stop():sd.stop()}}else dict=kdict;
 window.claude={use:n=>Promise.resolve(n=='db'?db:n=='dictation'?dict:null)};
-document.addEventListener('DOMContentLoaded',()=>{const vv=document.createElement('p');vv.id='ver';vv.textContent='Versión 9';vv.style.cssText='text-align:center;color:var(--mute);font-size:13px;margin:8px 0 96px';document.body.appendChild(vv);['cf','cb'].forEach(id=>{const e=document.getElementById(id);if(e)e.style.display='none'})});
+document.addEventListener('DOMContentLoaded',()=>{
+const $i=id=>document.getElementById(id);['dn','dn2'].forEach(id=>{const e=$i(id);if(e&&e.parentNode)e.parentNode.style.display='none'});
+const st=document.createElement('style');st.textContent='#fj button[type=submit],#fj2 button[type=submit]{background:var(--g);color:#fff;border-color:var(--g);font-weight:800}#fj,#fj2{margin-bottom:96px}';document.head.appendChild(st);
+const NUM={cero:0,un:1,uno:1,una:1,dos:2,tres:3,cuatro:4,cinco:5,seis:6,siete:7,ocho:8,nueve:9,diez:10,once:11,doce:12,trece:13,catorce:14,quince:15,dieciseis:16,diecisiete:17,dieciocho:18,diecinueve:19,veinte:20,ninguno:0,ninguna:0,nada:0};
+const FILL=/^(golpes?|de|ventaja|con|y|e|tiene|tienen|el|la|los|las|jugador(es)?|equipo|blanco|verde|contra|son|es|a|al|mas|menos|handicap|hcp)$/;
+const nrm=x=>String(x).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+function parseJ(t){const w=t.replace(/[,;.:]/g,' ').split(/\s+/).filter(Boolean);const out=[];let nm=[];
+ for(const raw of w){const x=nrm(raw);const n=/^\d{1,2}$/.test(x)?+x:(x in NUM?NUM[x]:null);
+  if(n!=null){out.push({name:nm.join(' '),n});nm=[];continue}if(FILL.test(x))continue;
+  if(nm.length&&out.length<1&&false){}nm.push(raw)}
+ if(nm.length)nm.forEach(x=>out.push({name:x,n:null}));return out}
+const cap=x=>x?(x[0].toUpperCase()+x.slice(1)).slice(0,14):x;
+function fillJ(t,ni,vi,form){const r=parseJ(t),fb=window.fbShow||(()=>{});if(!r.length){fb('No entendí. Probá de nuevo: "Pachi 2 golpes, Pichi 0".',false);return}
+ const done=[];r.slice(0,ni.length).forEach((e,i)=>{const a=$i(ni[i]),b=$i(vi[i]);if(e.name&&a){a.value=cap(e.name);a.dispatchEvent(new Event('input',{bubbles:true}))}if(e.n!=null&&b){b.value=Math.min(36,e.n);b.dispatchEvent(new Event('input',{bubbles:true}))}done.push((a?a.value:'')+(e.n!=null?' '+e.n:''))});
+ const g=$i(form).querySelector('button[type=submit]');if(g)g.scrollIntoView({block:'center',behavior:'smooth'});fb('Cargado: '+done.join(', ')+'. Revisá y tocá Guardar.',false,14000)}
+function autoJ(ni,vi,form){const rec=$i('rec');if(!rec||rec.hidden)return;window.dictTo=t=>fillJ(t,ni,vi,form);rec.click();(window.fbShow||(()=>{}))('Decí cada nombre y sus golpes de ventaja. Ej: Pachi 2, Pichi 0. Después tocá Terminar.',false,0)}
+const c1=$i('cj'),c2=$i('cj2');
+if(c1)c1.addEventListener('click',()=>setTimeout(()=>autoJ(['n0','n1','n2'],['v0','v1','v2'],'fj'),0));
+if(c2)c2.addEventListener('click',()=>setTimeout(()=>autoJ(['w0','w1','w2','w3'],['u0','u1','u2','u3'],'fj2'),0));
+['fj','fj2'].forEach(id=>{const f=$i(id);if(f)f.addEventListener('submit',()=>setTimeout(()=>(window.fbShow||(()=>{}))('Guardado ✓',false,4000),0))});
+const vv=document.createElement('p');vv.id='ver';vv.textContent='Versión 10';vv.style.cssText='text-align:center;color:var(--mute);font-size:13px;margin:8px 0 96px';document.body.appendChild(vv);['cf','cb'].forEach(id=>{const e=document.getElementById(id);if(e)e.style.display='none'})});
 })()}
 </script>
 
