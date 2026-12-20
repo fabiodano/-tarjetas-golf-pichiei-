@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<script>
+/* Versión para usar sin Claude: guarda todo en este teléfono y usa el dictado del navegador. */
+if(!window.claude){(function(){
+document.documentElement.dataset.theme='light';
+const KEY='pichiei-datos';let all={};try{all=JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch(e){all={}}
+const subs=new Set();const persist=()=>{try{localStorage.setItem(KEY,JSON.stringify(all))}catch(e){}};
+const fire=()=>setTimeout(()=>subs.forEach(f=>{try{f()}catch(e){}}),0);
+const clone=v=>v==null?v:JSON.parse(JSON.stringify(v));
+const snap=p=>({id:p.split('/').pop(),exists:p in all,data:()=>clone(all[p]),metadata:{fromCache:false}});
+const db={doc:p=>({
+ get:async()=>snap(p),
+ set:async v=>{all[p]=clone(v);persist();fire()},
+ delete:async()=>{delete all[p];persist();fire()},
+ onSnapshot:(cb)=>{const f=()=>cb(snap(p));subs.add(f);setTimeout(f,0);return()=>subs.delete(f)}}),
+ collection:c=>{let ord=null;const q={orderBy:(f,d)=>{ord=[f,d];return q},limit:()=>q,
+  onSnapshot:(cb)=>{const f=()=>{let ds=Object.keys(all).filter(k=>k.startsWith(c+'/')&&k.split('/').length==c.split('/').length+1).map(snap);
+   if(ord)ds.sort((a,b)=>{const x=a.data()[ord[0]],y=b.data()[ord[0]];return (x>y?1:x<y?-1:0)*(ord[1]=='desc'?-1:1)});cb({docs:ds,size:ds.length,empty:!ds.length,forEach:fn=>ds.forEach(fn)})};
+   subs.add(f);setTimeout(f,0);return()=>subs.delete(f)}};return q}};
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let dict=null;
+const KL={s:[],p:[],f:[]};const kemit=(k,v)=>KL[k].forEach(fn=>{try{fn(v)}catch(e){}});let kbox=null,kopen=false;
+const kui=x=>{const r=document.getElementById('rec'),f=document.getElementById('fb');if(r)r.style.visibility=x?'hidden':'';if(x&&f)f.hidden=true};
+const kclose=ok=>{if(!kopen)return;kopen=false;kui(false);const t=kbox.querySelector('textarea').value.trim();kbox.hidden=true;if(ok&&t)kemit('f',{text:t});kemit('s',{state:'idle',reason:'stopped'})};
+const kstart=()=>{if(!kbox){kbox=document.createElement('div');kbox.id='kbd';kbox.hidden=true;
+ kbox.innerHTML='<style>#kbd{position:fixed;inset:0;z-index:99;background:#0007;display:flex;align-items:flex-start;justify-content:center;padding:16px}#kbd[hidden]{display:none}#kbd .kb{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:16px;padding:14px;width:100%;max-width:520px;font-family:inherit}#kbd p{margin:0 0 10px;font-size:16px;font-weight:700;line-height:1.45}#kbd textarea{width:100%;box-sizing:border-box;min-height:120px;font:inherit;font-size:18px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px}#kbd .kr{display:flex;gap:8px;margin-top:10px}#kbd button{flex:1;min-height:48px;border-radius:12px;font:inherit;font-size:17px;font-weight:700;border:1px solid var(--line);background:var(--card);color:var(--ink)}#kbd .ok{background:var(--g);color:#fff;border-color:var(--g)}</style><div class="kb"><p>1. Tocá el cuadro blanco para abrir el teclado.<br>2. Tocá el micrófono del teclado y dictá.<br>3. Tocá Listo.</p><textarea enterkeyhint="done" aria-label="Lo que dictás" placeholder="Tocá acá"></textarea><div class="kr"><button type="button" class="no">Cancelar</button><button type="button" class="ok">Listo</button></div></div>';
+ document.body.appendChild(kbox);kbox.querySelector('.ok').onclick=()=>kclose(true);kbox.querySelector('.no').onclick=()=>kclose(false);
+ kbox.querySelector('textarea').onkeydown=e=>{if(e.key=='Enter'){e.preventDefault();kclose(true)}}}
+ const ta=kbox.querySelector('textarea');ta.value='';kbox.hidden=false;kopen=true;ta.focus();ta.click();kemit('s',{state:'listening'});setTimeout(()=>{kui(true);ta.focus()},0)};
+const kdict={onState:fn=>KL.s.push(fn),onPartial:fn=>KL.p.push(fn),onFinal:fn=>KL.f.push(fn),start:async()=>kstart(),stop:async()=>kclose(true)};
+if(SR&&location.protocol!='file:'){const L={s:[],p:[],f:[]};let r=null,stopRes=null;const emit=(k,v)=>L[k].forEach(fn=>{try{fn(v)}catch(e){}});
+ dict={onState:fn=>L.s.push(fn),onPartial:fn=>L.p.push(fn),onFinal:fn=>L.f.push(fn),
+ start:()=>new Promise((ok,no)=>{r=new SR();r.lang='es-AR';r.continuous=true;r.interimResults=true;let started=false;
+  r.onstart=()=>{started=true;emit('s',{state:'listening'});ok()};
+  r.onresult=e=>{let part='';for(let i=e.resultIndex;i<e.results.length;i++){const t=e.results[i][0].transcript;if(e.results[i].isFinal)emit('f',{text:t});else part+=t}emit('p',{text:part})};
+  r.onerror=e=>{if(!started){useKb=true;kstart();ok()}};
+  r.onend=()=>{if(started)emit('s',{state:'idle',reason:'stopped'});r=null;if(stopRes){stopRes();stopRes=null}};
+  try{r.start()}catch(e){no(e)}}),
+ stop:()=>new Promise(ok=>{if(!r)return ok();stopRes=ok;try{r.stop()}catch(e){ok()}})}}
+let useKb=false;if(dict){const sd=dict;dict={onState:fn=>{sd.onState(fn);KL.s.push(fn)},onPartial:fn=>{sd.onPartial(fn);KL.p.push(fn)},onFinal:fn=>{sd.onFinal(fn);KL.f.push(fn)},start:()=>useKb?kdict.start():sd.start(),stop:()=>kopen?kdict.stop():sd.stop()}}else dict=kdict;
+window.claude={use:n=>Promise.resolve(n=='db'?db:n=='dictation'?dict:null)};
+document.addEventListener('DOMContentLoaded',()=>{const vv=document.createElement('p');vv.id='ver';vv.textContent='Versión 9';vv.style.cssText='text-align:center;color:var(--mute);font-size:13px;margin:8px 0 96px';document.body.appendChild(vv);['cf','cb'].forEach(id=>{const e=document.getElementById(id);if(e)e.style.display='none'})});
+})()}
+</script>
+
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tarjetas Golf Pichiei</title>
+<meta name="claude:search" content="Planilla de golf con dos modalidades: 4-2-0 para tres jugadores y 2 contra 2 por parejas (equipo Blanco y equipo Verde, con puntos por mejor score, suma, doble par, birdie, long drive y approach). En 4-2-0, hoyo por hoyo. Anota los golpes de cada jugador y calcula los puntos del hoyo con reparto en empates, más bonus por birdie, long drive y approach. Tiene un botón Grabar para dictar los golpes en las dos modalidades, y permite elegir la cancha, cargarla desde la foto de la tarjeta o buscarla por nombre y guarda las rondas anteriores. Estilo tarjeta de club en verde, pensada para seguir la ronda en el celular.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f7f2,#0d1a12);--card:light-dark(#fff,#13251a);--ink:light-dark(#10241a,#e8f1ea);--mute:light-dark(#5b7062,#9db3a3);--g:#1f6b3a;--g2:light-dark(#e3efe5,#1b3524);--line:light-dark(#d5e2d8,#25402e);--red:#c8372d;--blue:#1d5fbf;--gold:#f2c230}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 Figtree,system-ui,sans-serif;overflow-x:clip}
+button{font-family:Figtree,sans-serif}
+button:focus-visible{outline:3px solid var(--g);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#modo{max-width:640px;margin:0 auto;padding:10px 10px 8px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+#modo button{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-weight:600;font-size:15px;line-height:1.2}
+#modo button[aria-pressed=true]{background:var(--g);border-color:var(--g);color:#fff}
+</style>
+<nav id="modo" aria-label="Modalidad"><button type="button" data-m="420" aria-pressed="true">4-2-0</button><button type="button" data-m="22" aria-pressed="false">2 contra 2</button><div id="cancha"><label for="cs">Cancha</label><select id="cs"></select><button type="button" id="cf">Foto de tarjeta</button><button type="button" id="cb">Buscar cancha</button></div></nav>
+<div id="cp" hidden></div>
+<input type="file" id="cfile" accept="image/*" hidden>
+<div id="m420">
+<style>
+header{background:var(--g);color:#fff;padding:18px 14px 16px}
+header h1{margin:0;font-size:24px;line-height:1.1;font-weight:800}
+header p{margin:4px 0 0;font-size:14px;opacity:.85}
+.sum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px}
+.sum div{background:rgba(255,255,255,.26);border-radius:12px;padding:8px 4px;text-align:center;display:grid;grid-template-rows:auto auto auto;align-content:start}
+.sum .nm{font-size:15px;font-weight:600;line-height:1.2;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sum .tp{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:0 4px;min-height:24px}
+.sum .ps{flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:14px;font-weight:800;line-height:1;background:#fff;color:var(--g)}
+.sum div.r1 .ps,.sum div.r2 .ps,.sum div.r3 .ps{background:#fff;color:#1f5f7a}
+.sum b{font-size:30px;line-height:1.1;font-weight:800}
+.sum .sm{font-size:13px;opacity:.9;line-height:1.2}
+.sum div,.sum div.r1,.sum div.r2,.sum div.r3{background:#1f5f7a;color:#fff}
+.sum div.r1{order:1}.sum div.r2{order:2}.sum div.r3{order:3}
+</style>
+<header>
+<h1><span class="cn">Campo Chico</span> · 4-2-0</h1>
+<p><span id="jug">Jugador 1, Jugador 2 y Jugador 3</span> · <span id="fecha"></span></p>
+<div class="sum" id="sum"></div>
+</header>
+<style>
+main{max-width:640px;margin:0 auto;padding:8px 10px 60px}
+table{width:100%;border-collapse:collapse;background:var(--card);border-radius:12px;overflow:hidden;margin-top:10px;table-layout:fixed}
+col.c0{width:13%}
+td.par{font-size:15px;font-weight:400}
+th{background:var(--g2);font-size:14px;font-weight:600;color:var(--mute);padding:8px 2px;text-align:center}
+td{border-top:1px solid var(--line);text-align:center;padding:3px 2px;vertical-align:middle}
+tbody tr.hr{cursor:pointer}
+tbody tr.hr:active td{background:var(--g2)}
+tr.cur td{background:light-dark(#fff8d6,#2a3215)}
+td.h{background:var(--g);color:#fff;border-top-color:#ffffff33}
+td.h b{font-size:17px;font-weight:800}
+tbody tr.hr:nth-child(even) td{background:light-dark(#e9f1ea,#1a3122)}
+tbody tr.hr:nth-child(even) td.h{background:#2f8550}
+tr.cur td.h,tbody tr.hr.cur:nth-child(even) td.h{background:var(--g)}
+tbody tr.hr.cur:nth-child(even) td:not(.h){background:light-dark(#fff8d6,#2a3215)}
+td.h span{font-size:13px;color:var(--mute)}
+.n{width:34px;height:34px;line-height:1;margin:0 auto;display:grid;place-items:center;font-weight:800;font-size:18px;border:2px solid transparent}
+.n.e{color:var(--mute);font-weight:400}
+.n.pa{background:#1f8a45;border-color:light-dark(#2f9a55,#6fd394);border-radius:50%;color:#fff}
+.n.bi{border-color:light-dark(#1f6b3a,#4fbf74);border-radius:50%;background:#14361f;color:#fff}
+.n.ea{background:none;border:2px solid light-dark(#9db3a3,#fff);border-radius:50%;color:#fff}
+.n.bo{background:none;border-color:#e8812a;border-radius:4px;color:#fff}
+.n.db{background:none;border-color:light-dark(#b8860b,var(--gold));border-radius:4px;color:#fff}
+.n.tb{background:none;border-color:var(--red);border-radius:4px;color:#fff}
+.pt{font-size:14px;font-weight:800;color:light-dark(#2f9a55,#6fd394);margin-top:2px;line-height:1.1;height:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bn{font-size:13px;color:var(--mute);font-weight:600}
+td.hc{position:relative}
+.vt{position:absolute;top:4px;right:4px;width:8px;height:8px;border-radius:50%;background:var(--gold)}
+.pr .nm .vt2{font-size:13px;color:var(--mute);font-weight:600}
+td+td,th+th{border-left:1px solid var(--line)}
+tr.tot td{background:var(--g2);font-weight:800;font-size:15px;padding:8px 2px;line-height:1.3}
+tr.tot td small{display:block;font-size:13px;font-weight:600;color:var(--mute)}
+.ref{font-size:13px;color:var(--mute);margin-top:14px;line-height:1.5}
+.reset{margin-top:16px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.reset button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:10px 14px;font-weight:600;font-size:15px;min-height:44px}
+.reset button.dan{border-color:var(--red);color:var(--red)}
+#fj{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:10px;display:grid;gap:10px}
+#fj label{display:grid;gap:4px;font-size:14px;font-weight:600;color:var(--mute)}
+#fj input{font:16px Figtree,sans-serif;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);min-height:44px}
+#fj p{margin:0;font-size:13px;color:var(--mute)}
+#fj[hidden]{display:none}
+#fj .vg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#fj select{font:16px Figtree,sans-serif;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);min-height:44px}
+.vt b{position:absolute;top:-3px;right:9px;font-size:11px;color:var(--mute);font-weight:800}
+#fj .reset{margin-top:0}
+#hist h2{font-size:20px;font-weight:800;margin:22px 0 8px}
+#hist .hr2{background:var(--card);border-radius:12px;margin-top:8px;border:1px solid var(--line);padding:10px 12px;display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:14px;align-items:center;font-size:15px}
+#hist .del{border:1px solid var(--red);background:var(--card);color:var(--red);border-radius:10px;padding:0 12px;min-height:44px;font-weight:600;font-size:14px}
+#hist h2 select{font:inherit;font-size:18px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:4px 8px;min-height:40px;max-width:100%}
+#hist .hf{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#hist .hr2 small{display:block;color:var(--mute);font-size:13px}
+#hist .hr2 .ho{color:var(--mute);font-size:14px}
+#hist .hr2 b{font-size:17px}
+#hist summary{list-style:none;cursor:pointer;padding:10px 12px;display:grid;grid-template-columns:minmax(0,1fr) repeat(3,minmax(0,1fr));gap:6px;align-items:center;min-height:44px}
+#hist summary::-webkit-details-marker{display:none}
+#hist .dt{font-size:14px;font-weight:600}
+#hist .pl{text-align:center;font-size:13px;color:var(--mute);line-height:1.25}
+#hist .pl b{display:block;font-size:17px;color:var(--ink)}
+#hist .pl.w b{color:var(--g)}
+#hist .det{padding:0 12px 12px;font-size:14px;line-height:1.6}
+#hist .det div{border-top:1px solid var(--line);padding-top:4px}
+</style>
+<main>
+<table id="t1"><colgroup><col class="c0"><col class="c0"><col><col><col></colgroup><thead><tr><th>Hoyo</th><th>Par</th><th class="j0">Jugador 1</th><th class="j1">Jugador 2</th><th class="j2">Jugador 3</th></tr></thead><tbody></tbody></table>
+<table id="t2"><colgroup><col class="c0"><col class="c0"><col><col><col></colgroup><thead><tr><th>Hoyo</th><th>Par</th><th class="j0">Jugador 1</th><th class="j1">Jugador 2</th><th class="j2">Jugador 3</th></tr></thead><tbody></tbody></table>
+<div class="reset"><button id="cj">Jugadores y golpes</button></div>
+<form id="fj" hidden><label>Jugador 1<input id="n0" maxlength="14" autocomplete="off"></label><label>Jugador 2<input id="n1" maxlength="14" autocomplete="off"></label><label>Jugador 3<input id="n2" maxlength="14" autocomplete="off"></label><div class="reset"><button type="button" id="dn">Dictar nombres</button></div><label>Hoyos que se juegan<select id="tr"><option value="ida">Ida (1 al 9)</option><option value="vuelta">Vuelta (10 al 18)</option><option value="18">18 hoyos</option></select></label><p>Golpes de ventaja</p><div class="vg"><label><span id="lv0">Jugador 1</span><input id="v0" type="number" inputmode="numeric" min="0" max="36"></label><label><span id="lv1">Jugador 2</span><input id="v1" type="number" inputmode="numeric" min="0" max="36"></label><label><span id="lv2">Jugador 3</span><input id="v2" type="number" inputmode="numeric" min="0" max="36"></label></div><div class="reset"><button id="gj" type="submit">Guardar</button> <button id="xj" type="button">Cancelar</button></div></form>
+<div class="reset"><button id="rst">Empezar ronda nueva</button><span id="conf" hidden><span>¿Cuántos hoyos?</span> <button class="dan si" data-tr="ida">Ida</button> <button class="dan si" data-tr="vuelta">Vuelta</button> <button class="dan si" data-tr="18">18 hoyos</button> <button id="no">Cancelar</button></span></div>
+<section id="hist" hidden><h2 class="hf"><span>Rondas de</span><select id="hsel" aria-label="Rondas de"></select></h2><div class="reset"><button type="button" id="hdn">Decir nombre</button></div><div id="hl"></div></section>
+<p class="ref">Al empezar una ronda nueva se guardan abajo la fecha, los hoyos y los golpes de cada jugador que haya cargado golpes.<br>Tocá un hoyo para cargar golpes, long drive y approach. También podés cantarle los golpes a Claude en el chat.<br>Puntos del hoyo: 4 al primero, 2 al segundo, 0 al tercero. Empate en el primer puesto: 3 y 3. Empate en el segundo: 4, 1 y 1. Los tres empatados: 2 cada uno. Se calculan cuando están los tres golpes. El águila gana el partido.<br><span id="vref"></span><br>Handicap de cada hoyo: golfingrecord.com, provisorio hasta cargar la foto de la tarjeta del club.<br>Bonus de 2 puntos: birdie (se marca solo), long drive y approach.<br>Fuente de par: golfingrecord.com.</p>
+</main>
+<style>
+#sh{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);border-radius:18px 18px 0 0;box-shadow:0 -8px 24px #0004;padding:14px 14px 20px;z-index:9;max-width:640px;margin:0 auto}
+#sh h2{margin:0 0 8px;font-size:20px;font-weight:800}
+#sh h2 span{font-size:15px;color:var(--mute);font-weight:600}
+.pr{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;padding:6px 0;border-top:1px solid var(--line)}
+.pr .nm{font-size:17px;font-weight:600}
+.st{display:flex;align-items:center;gap:8px}
+.st button{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-weight:800;font-size:22px;line-height:1;padding:0}
+.st .v{width:36px;text-align:center;font-size:20px;font-weight:800}
+.bo2{margin-top:10px}
+.bo2 p{margin:0 0 6px;font-size:15px;font-weight:600}
+.seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.seg button{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-weight:600;font-size:15px}
+.seg button[aria-pressed=true]{background:var(--g);border-color:var(--g);color:#fff}
+#ok{margin-top:14px;width:100%;min-height:48px;border:0;border-radius:12px;background:var(--g);color:#fff;font-weight:800;font-size:17px}
+#bk{position:fixed;inset:0;background:#0006;z-index:8}
+</style>
+<div id="bk" hidden></div>
+<div id="sh" hidden role="dialog" aria-labelledby="shT">
+<h2 id="shT"></h2>
+<div id="shP"></div>
+<div class="bo2"><p>Long drive</p><div class="seg" id="sLD"></div></div>
+<div class="bo2"><p>Approach</p><div class="seg" id="sAP"></div></div>
+<button id="ok">Guardar</button>
+</div>
+<style>
+#rec{position:fixed;left:50%;transform:translateX(-50%);bottom:18px;min-width:180px;height:60px;padding:0 24px;border-radius:30px;border:0;background:var(--g);color:#fff;font-weight:800;font-size:19px;box-shadow:0 6px 20px #0005;display:flex;align-items:center;justify-content:center;gap:10px;z-index:7}
+#rec i{width:14px;height:14px;border-radius:50%;background:#fff}
+#rec.on{background:var(--red);animation:pu 1.2s infinite}
+@keyframes pu{50%{box-shadow:0 0 0 12px #c8372d33}}
+#fb{position:fixed;left:10px;right:10px;bottom:90px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:15px;line-height:1.4;box-shadow:0 4px 14px #0003;z-index:7;max-width:620px;margin:0 auto}
+#fb button{margin-left:8px;border:0;background:none;color:var(--g);font-weight:600;font-size:15px;text-decoration:underline;min-height:32px}
+main{padding-bottom:170px}
+</style>
+</div>
+<div id="fb" hidden><span id="fbt"></span><button id="undo" hidden>Deshacer</button></div>
+<button id="rec" hidden><i></i><span id="recT">Grabar</span></button>
+<script>
+{
+const P=[4,4,5,3,5,4,4,3,4,4,3,4,4,4,3,5,5,4];
+const J=[['pachi','Pachi'],['pote','Pote'],['peto','Jugador 3']];
+const KEY='campochico-420';
+const blank=(o)=>({g:{pachi:Array(18).fill(0),pote:Array(18).fill(0),peto:Array(18).fill(0)},ld:Array(18).fill(-1),ap:Array(18).fill(-1),nm:(o&&Array.isArray(o.nm))?[...o.nm]:['Jugador 1','Jugador 2','Jugador 3'],vj:(o&&Array.isArray(o.vj))?[...o.vj]:[0,0,0],tr:(o&&o.tr)||'ida'});
+let st=blank();
+const valid=s=>s&&s.g&&J.every(([k])=>Array.isArray(s.g[k])&&s.g[k].length==18)&&Array.isArray(s.ld)&&Array.isArray(s.ap);
+try{const s=JSON.parse(localStorage.getItem(KEY));if(valid(s))st=s}catch(e){}
+let dbDoc=null,db0=null,ready=false;
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}if(dbDoc&&ready)dbDoc.set({g:st.g,ld:st.ld,ap:st.ap,nm:st.nm||['Jugador 1','Jugador 2'],vj:st.vj||[0,0,0],tr:st.tr||'ida',at:Date.now()}).catch(()=>{})};
+document.getElementById('fecha').textContent=new Date().toLocaleDateString('es-AR',{day:'numeric',month:'long',year:'numeric'});
+const RK=[4,2,0];
+const K=[4,10,8,14,18,16,2,12,6,1,13,3,7,5,17,15,9,11];
+const TR={ida:[0,9],vuelta:[9,18],'18':[0,18]};
+addEventListener('cancha',e=>{P.splice(0,18,...e.detail.P);K.splice(0,18,...e.detail.K);draw()});
+function stk(i,p){const t=TR[st.tr]||TR.ida,n=Math.max(0,Math.floor(+((st.vj||[])[p])||0));if(!n||i<t[0]||i>=t[1])return 0;
+const hs=[];for(let j=t[0];j<t[1];j++)hs.push(j);hs.sort((a,b)=>K[a]-K[b]);const L=hs.length,r=hs.indexOf(i);return Math.floor(n/L)+(r<n%L?1:0)}
+function hole(i){
+const g=J.map(([k])=>+st.g[k][i]||0);const base=[0,0,0],full=g.every(x=>x>0);
+const ng=g.map((x,p)=>x>0?x-stk(i,p):x);
+if(full){J.forEach((_,p)=>{const better=ng.filter(x=>x<ng[p]).length,same=ng.filter(x=>x==ng[p]).length;let s=0;for(let r=better;r<better+same;r++)s+=RK[r];base[p]=s/same})}
+const bon=J.map((_,p)=>{const b=[];if(g[p]>0&&g[p]<=P[i]-2)b.push('Águila');else if(g[p]>0&&g[p]==P[i]-1)b.push('B');if(st.ld[i]==p)b.push('LD');if(st.ap[i]==p)b.push('AP');return b});
+return{g,full,base,bon,tot:J.map((_,p)=>(full?base[p]:0)+bon[p].filter(x=>x!='Águila').length*2)}}
+const cls=(g,p)=>{if(!g)return'e';const x=g-p;return x<=-2?'ea':x==-1?'bi':x==0?'pa':x==1?'bo':x==2?'db':'tb'};
+const nf=x=>Number.isInteger(x)?''+x:x.toFixed(1).replace('.',',');
+function rows(a,b,lbl){
+let h='',cu=-1;const t0=TR[st.tr]||TR.ida;for(let i=t0[0];i<t0[1];i++){if(J.some(([k])=>!st.g[k][i])){cu=i;break}}
+const sg=[0,0,0],sp=[0,0,0];
+for(let i=a;i<b;i++){const r=hole(i);
+h+=`<tr class="hr${i==cu?' cur':''}" data-i="${i}"><td class="h"><b>${i+1}</b></td><td class="par">${P[i]}</td>`+
+J.map((_,p)=>{sg[p]+=r.g[p];sp[p]+=r.tot[p];const show=r.full||r.bon[p].length;const hc=stk(i,p);return`<td${hc?' class="hc"':''}>${hc?'<span class="vt" aria-label="'+hc+' golpe de ventaja">'+(hc>1?'<b>'+hc+'</b>':'')+'</span>':''}<div class="n ${cls(r.g[p],P[i])}">${r.g[p]||'–'}</div><div class="pt">${show?nf(r.tot[p])+' pts':''}${r.bon[p].length?' <span class="bn">'+r.bon[p].join(' ')+'</span>':''}</div></td>`}).join('')+'</tr>'}
+let pp=0;for(let i=a;i<b;i++)pp+=P[i];h+=`<tr class="tot"><td>${lbl}</td><td>${pp}</td>`+J.map((_,p)=>`<td>${nf(sp[p])} pts<small>${sg[p]||'–'} golpes</small></td>`).join('')+'</tr>';return h}
+const esc0=x=>String(x).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+function syncNames(){if(st.nm&&(st.nm[0]=='Pachi'&&st.nm[1]=='Pote'||st.nm[0]=='Amigo uno'&&st.nm[1]=='Amigo dos')){st.nm=['Jugador 1','Jugador 2',st.nm[2]||'Jugador 3'];save()}if(!Array.isArray(st.nm))st.nm=['Jugador 1','Jugador 2'];if(st.nm.length<3)st.nm=[st.nm[0],st.nm[1],'Jugador 3'];const nm=[0,1,2].map(p=>st.nm[p]||'Jugador '+(p+1));J.forEach((j,p)=>j[1]=esc0(nm[p]));
+[0,1,2].forEach(p=>{document.querySelectorAll('th.j'+p).forEach(e=>e.textContent=nm[p]);document.getElementById('lv'+p).textContent=nm[p]});
+document.getElementById('jug').textContent=nm[0]+', '+nm[1]+' y '+nm[2];
+
+const vj=st.vj||[0,0,0],tn={ida:'ida (1 al 9)',vuelta:'vuelta (10 al 18)','18':'18 hoyos'}[st.tr||'ida'];const qs=[0,1,2].filter(p=>vj[p]>0).map(p=>nm[p]+' '+vj[p]);
+document.getElementById('vref').textContent='Se juega '+tn+'. Golpes de ventaja: '+(qs.length?qs.join(', '):'ninguno')+'. Se aplican en los hoyos más difíciles según el handicap (punto amarillo en la casilla) y se descuentan para el reparto de puntos.'}
+const fj=document.getElementById('fj');
+document.getElementById('cj').onclick=()=>{const nm=st.nm||['Jugador 1','Jugador 2'];document.getElementById('n0').value=nm[0];document.getElementById('n1').value=nm[1];document.getElementById('n2').value=nm[2]||'Jugador 3';const vj=st.vj||[0,0,0];[0,1,2].forEach(p=>document.getElementById('v'+p).value=vj[p]||0);document.getElementById('tr').value=st.tr||'ida';fj.hidden=false};
+document.getElementById('xj').onclick=()=>fj.hidden=true;
+document.getElementById('dn').onclick=()=>window.dictNames&&window.dictNames(['n0','n1','n2']);
+fj.onsubmit=e=>{e.preventDefault();const a=document.getElementById('n0').value.trim().slice(0,14),b=document.getElementById('n1').value.trim().slice(0,14);const c=document.getElementById('n2').value.trim().slice(0,14);if(!a||!b||!c)return;st.nm=[a,b,c];st.vj=[0,1,2].map(p=>Math.max(0,Math.min(36,Math.floor(+document.getElementById('v'+p).value||0))));st.tr=document.getElementById('tr').value;save();fj.hidden=true;draw()};
+function draw(){
+syncNames();
+document.querySelector('#t1 tbody').innerHTML=rows(0,9,'Ida');
+document.querySelector('#t2 tbody').innerHTML=rows(9,18,'Vuelta');{const t=TR[st.tr]||TR.ida;document.getElementById('t1').hidden=t[0]>=9;document.getElementById('t2').hidden=t[1]<=9}
+const tp=[0,0,0],tg=[0,0,0];for(let i=0;i<18;i++){const r=hole(i);J.forEach((_,p)=>{tp[p]+=r.tot[p];tg[p]+=r.g[p]})}
+const mx=Math.max(...tp);let eh=-1,ew=[];for(let i=0;i<18&&eh<0;i++){J.forEach(([k],p)=>{const g=+st.g[k][i];if(g>0&&g<=P[i]-2)ew.push(p)});if(ew.length)eh=i}
+document.getElementById('sum').innerHTML=J.map(([,n],p)=>{const win=eh>=0?ew.includes(p):mx>0&&tp[p]==mx;const rk=1+[0,1,2].filter(q=>{const eq=ew.includes(q),ep=ew.includes(p);return eq&&!ep||eq==ep&&tp[q]>tp[p]}).length;return`<div class="${eh>=0||mx>0?'r'+rk:''}"><span class="tp"><span class="nm">${n}</span>${eh>=0||mx>0?'<span class="ps" aria-label="Posición '+rk+'">'+rk+'</span>':''}</span><b>${nf(tp[p])}</b><span class="sm">${tg[p]} golpes${eh>=0&&win?'<br>Ganó por águila':''}</span></div>`}).join('');
+if(!sh.hidden)fill()}
+const sh=document.getElementById('sh'),bk=document.getElementById('bk');let cur=0;
+function seg(el,key){el.innerHTML=[['-1','Nadie'],...J.map(([,n],p)=>[''+p,n])].map(([v,n])=>`<button data-v="${v}" aria-pressed="${st[key][cur]==+v}">${n}</button>`).join('')}
+function fill(){document.getElementById('shT').innerHTML=`Hoyo ${cur+1} <span>· par ${P[cur]}</span>`;
+document.getElementById('shP').innerHTML=J.map(([k,n],p)=>`<div class="pr"><span class="nm">${n}${stk(cur,p)?' <span class="vt2">· −'+stk(cur,p)+' golpe'+(stk(cur,p)>1?'s':'')+'</span>':''}</span><div class="st"><button data-k="${k}" data-d="-1" aria-label="Restar golpe a ${n}">−</button><span class="v">${st.g[k][cur]||'–'}</span><button data-k="${k}" data-d="1" aria-label="Sumar golpe a ${n}">+</button></div></div>`).join('');
+seg(document.getElementById('sLD'),'ld');seg(document.getElementById('sAP'),'ap')}
+document.querySelector('main').addEventListener('click',e=>{const t=e.target.closest('tr.hr');if(!t)return;cur=+t.dataset.i;fill();sh.hidden=false;bk.hidden=false});
+const close=()=>{sh.hidden=true;bk.hidden=true};
+document.getElementById('ok').onclick=close;bk.onclick=close;
+document.getElementById('shP').addEventListener('click',e=>{const b=e.target.closest('button[data-k]');if(!b)return;const k=b.dataset.k,d=+b.dataset.d;let g=st.g[k][cur];if(!g)g=d>0?P[cur]:0;else{g+=d;if(g<1)g=0;if(g>15)g=15}st.g[k][cur]=g;save();draw()});
+for(const [id,key] of [['sLD','ld'],['sAP','ap']])document.getElementById(id).addEventListener('click',e=>{const b=e.target.closest('button[data-v]');if(!b)return;st[key][cur]=+b.dataset.v;save();draw()});
+const conf=document.getElementById('conf');
+document.getElementById('rst').onclick=()=>conf.hidden=false;
+document.getElementById('no').onclick=()=>conf.hidden=true;
+function totals(s){const keep=st;st=s;const tp=[0,0,0],tg=[0,0,0];for(let i=0;i<18;i++){const r=hole(i);J.forEach((_,p)=>{tp[p]+=r.tot[p];tg[p]+=r.g[p]})}
+let eh=-1,ew=[];for(let i=0;i<18&&eh<0;i++){J.forEach(([k],p)=>{const g=+s.g[k][i];if(g>0&&g<=P[i]-2)ew.push(p)});if(ew.length)eh=i}
+const mx=Math.max(...tp);const win=eh>=0?ew:J.map((_,p)=>p).filter(p=>mx>0&&tp[p]==mx);st=keep;return{tp,tg,win,ag:eh>=0}}
+conf.addEventListener('click',e=>{const sb=e.target.closest('.si');if(!sb)return;
+if(db0){const at=Date.now();J.forEach(([k],p)=>{const pg=st.g[k].filter(x=>x>0);if(!pg.length)return;const id='r'+at+'-'+p;db0.doc('historial/'+id).set({at,id,golpes:pg.reduce((a,b)=>a+b,0),hoyos:pg.length,nombre:(st.nm||[])[p]||'Jugador '+(p+1)}).catch(()=>{})})}
+st=blank(st);st.tr=sb.dataset.tr;save();conf.hidden=true;draw()});
+const esc=x=>String(x).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const hnz=x=>String(x||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
+let hdocs=[];let hsel='';try{hsel=localStorage.getItem('campochico-hist')||''}catch(e){}
+const hname=v=>String(v.nombre||'Peto').slice(0,14);
+function hist(docs){hdocs=docs.map(d=>d.data()).filter(v=>v&&+v.golpes>0);const se=document.getElementById('hsel');
+const names=[];hdocs.forEach(v=>{const n=hname(v);if(!names.some(x=>hnz(x)==hnz(n)))names.push(n)});names.sort((a,b)=>a.localeCompare(b,'es'));
+if(hsel&&!names.some(x=>hnz(x)==hsel))hsel='';
+se.innerHTML='<option value="">Todos</option>'+names.map(n=>`<option value="${esc(hnz(n))}">${esc(n)}</option>`).join('');se.value=hsel;rh()}
+function rh(){const el=document.getElementById('hl');document.getElementById('hist').hidden=!hdocs.length;
+el.innerHTML=hdocs.filter(v=>!hsel||hnz(hname(v))==hsel).map(v=>{const dt=new Date(+v.at).toLocaleDateString('es-AR',{day:'numeric',month:'short',year:'numeric'});const id=/^r\d+[-_]d?\d$/.test(v.id)?v.id:'r'+(+v.at);
+return`<div class="hr2"><span>${esc(dt)}${hsel?'':'<small>'+esc(hname(v))+'</small>'}</span><span class="ho">${esc(+v.hoyos||0)} hoyos</span><b>${esc(+v.golpes)} golpes</b><button type="button" class="del" data-id="${esc(id)}">Borrar</button></div>`}).join('')}
+const hsetSel=v=>{hsel=v;try{localStorage.setItem('campochico-hist',v)}catch(e){}document.getElementById('hsel').value=v;rh()};
+document.getElementById('hsel').onchange=e=>hsetSel(e.target.value);
+document.getElementById('hdn').onclick=()=>{const rec=document.getElementById('rec'),fs=window.fbShow||(()=>{});if(rec.hidden){fs('El dictado no está disponible acá.',false);return}
+window.dictTo=t=>{const w=hnz(t).replace(/[,;.]/g,' ').split(/\s+/).filter(x=>x&&!/^(rondas?|de|del|mis|las|la|el|los)$/.test(x));const opts=[...document.getElementById('hsel').options].slice(1);
+if(w.some(x=>x=='todos'||x=='todas')){hsetSel('');fs('Rondas de todos.',false);return}
+const o=opts.find(o=>w.some(x=>o.value==x||o.value.split(/\s+/)[0]==x));if(o){hsetSel(o.value);fs('Rondas de '+o.textContent+'.',false)}else fs('No encontré rondas de '+t.trim().slice(0,30)+'.',false)};
+rec.click();fs('Decí el nombre y tocá Terminar.',false,0)};
+document.getElementById('hl').addEventListener('click',e=>{const b=e.target.closest('button.del');if(!b||!db0)return;if(b.dataset.ok!=='1'){b.dataset.ok='1';b.textContent='¿Seguro?';return}b.disabled=true;db0.doc('historial/'+b.dataset.id).delete().catch(()=>{b.disabled=false;b.textContent='No se pudo borrar'})});
+
+const fb=document.getElementById('fb'),fbt=document.getElementById('fbt'),undo=document.getElementById('undo');let prev=null,ft;
+function show(t,u,ms){fbt.textContent=t;undo.hidden=!u;fb.hidden=false;clearTimeout(ft);if(ms!==0)ft=setTimeout(()=>fb.hidden=true,ms||10000)}
+window.fbShow=show;
+window.dictNames=ids=>{const rec=document.getElementById('rec');if(rec.hidden){show('El dictado no está disponible acá.',false);return}
+window.dictTo=t=>{const w=t.replace(/[,;.]/g,' ').split(/\s+/).filter(x=>x&&!/^(y|e|jugador(es)?|equipo|blanco|verde|contra|con|el|la|los)$/i.test(x));
+ids.forEach((id,i)=>{if(w[i]){const el=document.getElementById(id);el.value=(w[i][0].toUpperCase()+w[i].slice(1)).slice(0,14);el.dispatchEvent(new Event('input',{bubbles:true}))}});
+show('Nombres: '+w.slice(0,ids.length).join(', ')+'. Revisalos y tocá Guardar.',false,14000)};
+rec.click();show('Decí los nombres en orden y tocá Terminar.',false,0)};
+undo.onclick=()=>{if(prev){st=prev;save();draw();prev=null;show('Deshecho',false)}};
+const W={un:1,uno:1,una:1,dos:2,tres:3,cuatro:4,cinco:5,seis:6,siete:7,ocho:8,nueve:9,diez:10,once:11,doce:12,trece:13,catorce:14,quince:15,dieciseis:16,diecisiete:17,dieciocho:18};
+const num=w=>/^\d+$/.test(w)?+w:(W[w]??null);
+const NM={pachi:0,pachy:0,paci:0,pachis:0,patchi:0,pote:1,potes:1,peto:2,pepto:2,petro:2,petto:2};
+function parse(txt){
+let s=txt.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9 ]/g,' ');
+s=s.replace(/doble bog[a-z]*/g,' dbl ').replace(/triple bog[a-z]*/g,' tpl ').replace(/long ?dr[a-z]*/g,' ld ').replace(/\ba ?p+ro[a-z]*/g,' ap ').replace(/\bjugador (uno|un|1|dos|2|tres|3)\b/g,(m,a)=>' j'+({uno:0,un:0,'1':0,dos:1,'2':1,tres:2,'3':2}[a])+' ');
+const w=s.split(/\s+/).filter(Boolean);
+let h=-1;const k=w.findIndex(x=>x=='hoyo'||x=='hoyos');
+if(k>=0){let m=k+1;while(m<w.length&&['numero','nro','el','del','n'].includes(w[m]))m++;const v=m<w.length?num(w[m]):null;if(!v||v>18)return{err:'no entendí el número de hoyo'};h=v-1;w.splice(k,m-k+1)}
+else{const t0=TR[st.tr]||TR.ida;for(let i=t0[0];i<t0[1];i++){if(J.some(([kk])=>!st.g[kk][i])){h=i;break}}if(h<0)return{err:'decí el número de hoyo'}}
+const p=P[h],sc={},bo={};let mode=null,who=null;
+for(const x of w){
+if(x=='ld'||x=='ap'){mode=x;who=null;continue}
+const dyn=(st.nm||[]).map(n=>String(n).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9 ]/g,' ').trim().split(/\s+/)[0]);const di=dyn.indexOf(x);
+const jm=/^j([0-2])$/.exec(x);if(jm||di>=0||x in NM){const j=jm?+jm[1]:di>=0?di:NM[x];if(mode){bo[mode]=j;mode=null;continue}who=j;continue}
+if(who==null)continue;
+let v=null;
+if(x=='par')v=p;else if(/^bird/.test(x))v=p-1;else if(/^(eagle|aguila|igle)/.test(x))v=p-2;else if(/^bog/.test(x))v=p+1;else if(x=='dbl')v=p+2;else if(x=='tpl')v=p+3;else v=num(x);
+if(v&&v>0&&v<16&&sc[who]==null){sc[who]=v;who=null}}
+if(!Object.keys(sc).length&&!Object.keys(bo).length)return{err:'no encontré golpes'};
+return{h,sc,bo}}
+function apply(txt){const r=parse(txt);if(r.err){show('No entendí "'+txt+'" ('+r.err+'). Probá: hoyo 3, jugador 1 4, jugador 2 5, jugador 3 4',false,14000);return}
+prev=JSON.parse(JSON.stringify(st));
+for(const j in r.sc)st.g[J[j][0]][r.h]=r.sc[j];if('ld' in r.bo)st.ld[r.h]=r.bo.ld;if('ap' in r.bo)st.ap[r.h]=r.bo.ap;save();draw();
+const t=J.map(([k,n])=>n+' '+(st.g[k][r.h]||'–')).join(', ');const b=[];if(st.ld[r.h]>=0)b.push('long drive '+J[st.ld[r.h]][1]);if(st.ap[r.h]>=0)b.push('approach '+J[st.ap[r.h]][1]);
+show('Guardado hoyo '+(r.h+1)+': '+t+(b.length?' · '+b.join(', '):''),true,14000)}
+const rec=document.getElementById('rec'),recT=document.getElementById('recT');
+(self.claude?claude.use("dictation"):Promise.resolve(null)).then(d=>{if(!d)return;rec.hidden=false;let on=false,busy=false,buf='',part='';
+const finish=()=>{const t=(buf+' '+part).trim();buf='';part='';const f=window.dictTo;window.dictTo=null;if(t&&f){f(t);return}if(t){if(!(window.apply22&&window.apply22(t)))apply(t)}else show('No escuché nada',false)};
+const ui=x=>{rec.classList.toggle('on',x);recT.textContent=x?'Terminar':'Grabar'};
+d.onState(({state})=>{const was=on;on=state=='listening';if(on){busy=true;ui(true)}if(was&&!on){busy=false;ui(false);finish()}});
+d.onPartial(({text})=>{part=text;show('Escuchando: '+(buf+' '+text).trim(),false,0)});
+d.onFinal(({text})=>{buf+=' '+text;part='';show('Escuchando: '+buf.trim(),false,0)});
+rec.onclick=()=>{if(on||busy){d.stop().catch(()=>{});return}
+buf='';part='';busy=true;ui(true);show('Grabando… decí el hoyo y los golpes de cada uno',false,0);
+d.start().catch(e=>{busy=false;ui(false);show(String(e&&e.message||e).includes('not_granted')?'Sin permiso de micrófono.':'No pude abrir el micrófono',false)})}}).catch(()=>{});
+draw();
+window.cardKey=window.cardKey||(()=>{let p;return()=>p||(p=(self.claude?claude.use("user"):Promise.resolve(null)).then(u=>u?u.id():null).catch(()=>null).then(id=>{if(!id){try{id=localStorage.getItem('campochico-yo')}catch(e){}if(!id){id='d'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);try{localStorage.setItem('campochico-yo',id)}catch(e){}}}return String(id).replace(/[^A-Za-z0-9_-]/g,'_').slice(0,80)}))})();
+window.cardMig=(db,doc,old,save)=>(self.claude?claude.use("user"):Promise.resolve(null)).then(u=>u?u.isOwner():false).catch(()=>false).then(o=>o?db.doc(old).get():null).then(s=>{if(s&&s.exists)return doc.set(s.data());save()}).catch(()=>save());
+(self.claude?claude.use("db"):Promise.resolve(null)).then(db=>db&&window.cardKey().then(k=>[db,k])).then(x=>{if(!x)return;const db=x[0];db0=db;dbDoc=db.doc("tarjetas/"+x[1]+"_420");
+db.collection("historial").orderBy("at","desc").onSnapshot(q=>hist(q.docs),()=>{});
+dbDoc.onSnapshot(sn=>{if(sn.metadata&&sn.metadata.fromCache&&!sn.exists)return;
+if(sn.exists){const d=sn.data();if(valid(d)){st={g:{pachi:[...d.g.pachi].map(x=>+x||0),pote:[...d.g.pote].map(x=>+x||0),peto:[...d.g.peto].map(x=>+x||0)},ld:[...d.ld].map(x=>+x),ap:[...d.ap].map(x=>+x),nm:Array.isArray(d.nm)&&(d.nm.length==2||d.nm.length==3)?d.nm.map(x=>String(x).slice(0,14)):['Jugador 1','Jugador 2'],vj:Array.isArray(d.vj)&&d.vj.length==3?d.vj.map(x=>Math.max(0,Math.min(36,Math.floor(+x||0)))):[0,0,0],tr:TR[d.tr]?d.tr:'ida'};try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}draw()}}
+ready=true;if(!sn.exists)window.cardMig(db,dbDoc,"rondas/actual",save)},()=>{})}).catch(()=>{});
+}
+</script>
+<div id="m22" hidden>
+<style>
+#m22 .mn{max-width:640px;margin:0 auto;padding:8px 10px 60px}
+#m22 .sum{grid-template-columns:repeat(2,minmax(0,1fr))}
+#m22 .fj{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:10px;display:grid;gap:10px}
+#m22 .fj[hidden]{display:none}
+#m22 .fj label{display:grid;gap:4px;font-size:14px;font-weight:600;color:var(--mute)}
+#m22 .fj input,#m22 .fj select{font:16px Figtree,sans-serif;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);min-height:44px;width:100%}
+#m22 .fj p{margin:0;font-size:13px;color:var(--mute)}
+#m22 .fj .vg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#m22 .fj .reset{margin-top:0}
+#bk2{position:fixed;inset:0;background:#0006;z-index:8}
+#sh2{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);border-radius:18px 18px 0 0;box-shadow:0 -8px 24px #0004;padding:14px 14px 20px;z-index:9;max-width:640px;margin:0 auto;max-height:92%;overflow-y:auto}
+#sh2 h2{margin:0 0 4px;font-size:20px;font-weight:800}
+#sh2 h2 span{font-size:15px;color:var(--mute);font-weight:600}
+#sh2 h3{margin:8px 0 0;font-size:14px;font-weight:800;color:var(--mute)}
+#sh2 .seg{grid-template-columns:repeat(3,minmax(0,1fr))}
+#sh2 .seg button{overflow-wrap:break-word;line-height:1.15;padding:4px}
+#sb2{margin-top:10px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#sb2 div{background:var(--g2);border-radius:10px;padding:8px 10px;font-size:14px;line-height:1.35}
+#sb2 b{display:block;font-size:16px}
+#ok2{margin-top:14px;width:100%;min-height:48px;border:0;border-radius:12px;background:var(--g);color:#fff;font-weight:800;font-size:17px}
+</style>
+<header>
+<h1><span class="cn">Campo Chico</span> · 2 contra 2</h1>
+<p><span id="jug2"></span> · <span id="fecha2"></span></p>
+<div class="sum" id="sum2"></div>
+</header>
+<section class="mn" id="mn2">
+<table id="t21"><colgroup><col class="c0"><col class="c0"><col><col><col><col></colgroup><thead></thead><tbody></tbody></table>
+<table id="t22"><colgroup><col class="c0"><col class="c0"><col><col><col><col></colgroup><thead></thead><tbody></tbody></table>
+<div class="reset"><button id="cj2">Jugadores y golpes</button></div>
+<form class="fj" id="fj2" hidden>
+<div class="vg"><label>Blanco 1<input id="w0" maxlength="14" autocomplete="off"></label><label>Blanco 2<input id="w1" maxlength="14" autocomplete="off"></label><label>Verde 1<input id="w2" maxlength="14" autocomplete="off"></label><label>Verde 2<input id="w3" maxlength="14" autocomplete="off"></label></div>
+<div class="reset"><button type="button" id="dn2">Dictar nombres</button></div>
+<label>Hoyos que se juegan<select id="tr2"><option value="ida">Ida (1 al 9)</option><option value="vuelta">Vuelta (10 al 18)</option><option value="18">18 hoyos</option></select></label>
+<p>Golpes de ventaja de cada jugador</p>
+<div class="vg"><label><span id="lu0"></span><input id="u0" type="number" inputmode="numeric" min="0" max="36"></label><label><span id="lu1"></span><input id="u1" type="number" inputmode="numeric" min="0" max="36"></label><label><span id="lu2"></span><input id="u2" type="number" inputmode="numeric" min="0" max="36"></label><label><span id="lu3"></span><input id="u3" type="number" inputmode="numeric" min="0" max="36"></label></div>
+<div class="reset"><button type="submit">Guardar</button> <button id="xj2" type="button">Cancelar</button></div>
+</form>
+<div class="reset"><button id="rst2">Empezar ronda nueva</button><span id="conf2" hidden><span>¿Cuántos hoyos?</span> <button class="dan si" data-tr="ida">Ida</button> <button class="dan si" data-tr="vuelta">Vuelta</button> <button class="dan si" data-tr="18">18 hoyos</button> <button id="no2">Cancelar</button></span></div>
+<p class="ref">Tocá un hoyo para cargar golpes, long drive y approach.<br>Puntos de cada hoyo para el equipo: 1 al mejor score de un jugador y 1 a la suma de los dos, con los golpes de ventaja ya descontados. Si los equipos empatan, ese punto no es para nadie.<br>Además suma 1 punto: doble par (los dos del equipo hacen par o mejor), cada birdie, long drive y approach. El águila gana el partido.<br>Con Grabar podés dictar el hoyo y el nombre de cada uno con sus golpes, por ejemplo: hoyo 3, jugador 1 4, jugador 2 birdie, jugador 3 5, jugador 4 4, long drive jugador 3.<br><span id="vref2"></span></p>
+</section>
+<div id="bk2" hidden></div>
+<div id="sh2" hidden role="dialog" aria-labelledby="shT2">
+<h2 id="shT2"></h2>
+<div id="shP2"></div>
+<div class="bo2"><p>Long drive</p><div class="seg" id="sLD2"></div></div>
+<div class="bo2"><p>Approach</p><div class="seg" id="sAP2"></div></div>
+<div id="sb2"></div>
+<button id="ok2">Guardar</button>
+</div>
+</div>
+<script>
+{
+const P=[4,4,5,3,5,4,4,3,4,4,3,4,4,4,3,5,5,4];
+const K=[4,10,8,14,18,16,2,12,6,1,13,3,7,5,17,15,9,11];
+addEventListener('cancha',e=>{P.splice(0,18,...e.detail.P);K.splice(0,18,...e.detail.K);draw()});
+function stk22(i,p,vj,tr,K){const T={ida:[0,9],vuelta:[9,18],'18':[0,18]},t=T[tr]||T.ida,n=Math.max(0,Math.floor(+vj[p]||0));if(!n||i<t[0]||i>=t[1])return 0;
+const hs=[];for(let j=t[0];j<t[1];j++)hs.push(j);hs.sort((a,b)=>K[a]-K[b]);const L=hs.length,r=hs.indexOf(i);return Math.floor(n/L)+(r<n%L?1:0)}
+function hole22(g,par,str,ld,ap){
+ const T=[[0,1],[2,3]],pts=[0,0],why=[[],[]],full=g.every(x=>x>0),ng=g.map((x,p)=>x>0?x-str[p]:0);
+ if(full){
+  const b=T.map(t=>Math.min(...t.map(p=>ng[p])));if(b[0]!=b[1]){const w=b[0]<b[1]?0:1;pts[w]++;why[w].push('Mejor score')}
+  const s=T.map(t=>t.reduce((a,p)=>a+ng[p],0));if(s[0]!=s[1]){const w=s[0]<s[1]?0:1;pts[w]++;why[w].push('Suma')}
+  T.forEach((t,k)=>{if(t.every(p=>g[p]<=par)){pts[k]++;why[k].push('Doble par')}});
+ }
+ const bon=g.map((x,p)=>{const r=[];if(x>0&&x<=par-2)r.push('Águila');else if(x>0&&x==par-1)r.push('B');if(ld==p)r.push('LD');if(ap==p)r.push('AP');return r});
+ bon.forEach((r,p)=>{const k=p<2?0:1;r.forEach(x=>{if(x=='Águila')return;pts[k]++;why[k].push(x=='B'?'Birdie':x=='LD'?'Long drive':'Approach')})});
+ return{full,pts,why,bon,ng};
+}
+const nz=x=>String(x).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9 ]/g,' ').trim();
+const KEY='campochico-22',$=i=>document.getElementById(i),TM=['Blanco','Verde'];
+const esc=x=>String(x).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const blank=o=>({g:[0,1,2,3].map(()=>Array(18).fill(0)),ld:Array(18).fill(-1),ap:Array(18).fill(-1),nm:(o&&Array.isArray(o.nm))?[...o.nm]:['Jugador 1','Jugador 2','Jugador 3','Jugador 4'],vj:(o&&Array.isArray(o.vj))?[...o.vj]:[0,0,0,0],tr:(o&&o.tr)||'ida'});
+const valid=s=>s&&Array.isArray(s.g)&&s.g.length==4&&s.g.every(a=>Array.isArray(a)&&a.length==18)&&Array.isArray(s.ld)&&Array.isArray(s.ap)&&Array.isArray(s.nm)&&s.nm.length==4&&Array.isArray(s.vj)&&s.vj.length==4;
+const fix=s=>{if(s&&Array.isArray(s.nm)&&s.nm.length==3)s.nm=['Peto',...s.nm];return s};
+let st=blank();try{const s=fix(JSON.parse(localStorage.getItem(KEY)));if(valid(s))st=s}catch(e){}
+let dbDoc=null,db0=null,ready=false;
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}if(dbDoc&&ready)dbDoc.set({g:{p0:st.g[0],p1:st.g[1],p2:st.g[2],p3:st.g[3]},ld:st.ld,ap:st.ap,nm:st.nm,vj:st.vj,tr:st.tr,at:Date.now()}).catch(()=>{})};
+const nm=()=>st.nm.map((x,k)=>x||'Jug. '+(k+1));
+const str=i=>[0,1,2,3].map(p=>stk22(i,p,st.vj,st.tr,K));
+const hole=i=>hole22(st.g.map(a=>+a[i]||0),P[i],str(i),st.ld[i],st.ap[i]);
+const cls=(g,p)=>{if(!g)return'e';const x=g-p;return x<=-2?'ea':x==-1?'bi':x==0?'pa':x==1?'bo':x==2?'db':'tb'};
+$('fecha2').textContent=new Date().toLocaleDateString('es-AR',{day:'numeric',month:'long',year:'numeric'});
+function head(){const n=nm().map(esc);return`<tr><th>Hoyo</th><th>Par</th><th>${n[0]}</th><th>${n[1]}</th><th>${n[2]}</th><th>${n[3]}</th></tr>`}
+function cell(r,i,p){const hc=str(i)[p],g=st.g[p][i],k=p>>1,show=r.full||r.bon[p].length;return`<td${hc?' class="hc"':''}>${hc?'<span class="vt" aria-label="'+hc+' golpe de ventaja">'+(hc>1?'<b>'+hc+'</b>':'')+'</span>':''}<div class="n ${cls(g,P[i])}">${g||'–'}</div><div class="pt">${show?r.pts[k]+' pts':''}${r.bon[p].length?' <span class="bn">'+r.bon[p].join(' ')+'</span>':''}</div></td>`}
+function rows(a,b,lbl){let cu=-1;const t0={ida:[0,9],vuelta:[9,18],'18':[0,18]}[st.tr]||[0,9];for(let i=t0[0];i<t0[1];i++){if(st.g.some(x=>!x[i])){cu=i;break}}
+let h='';const sg=[0,0,0,0],sp=[0,0];let pp=0;
+for(let i=a;i<b;i++){const r=hole(i);pp+=P[i];st.g.forEach((x,p)=>sg[p]+=+x[i]||0);sp[0]+=r.pts[0];sp[1]+=r.pts[1];const any=r.full||r.pts[0]||r.pts[1];
+h+=`<tr class="hr${i==cu?' cur':''}" data-i="${i}"><td class="h"><b>${i+1}</b></td><td class="par">${P[i]}</td>${cell(r,i,0)}${cell(r,i,1)}${cell(r,i,2)}${cell(r,i,3)}</tr>`}
+h+=`<tr class="tot"><td>${lbl}</td><td>${pp}</td>`+[0,1,2,3].map(p=>`<td>${sp[p>>1]} pts<small>${sg[p]||'–'} golpes</small></td>`).join('')+'</tr>';return h}
+function draw(){const n=nm();
+$('jug2').textContent=`${n[0]} y ${n[1]} contra ${n[2]} y ${n[3]}`;
+['t21','t22'].forEach(id=>document.querySelector('#'+id+' thead').innerHTML=head());
+document.querySelector('#t21 tbody').innerHTML=rows(0,9,'Ida');document.querySelector('#t22 tbody').innerHTML=rows(9,18,'Vuelta');{const t={ida:[0,9],vuelta:[9,18],'18':[0,18]}[st.tr]||[0,9];$('t21').hidden=t[0]>=9;$('t22').hidden=t[1]<=9}
+const tp=[0,0],tg=[0,0,0,0];for(let i=0;i<18;i++){const r=hole(i);tp[0]+=r.pts[0];tp[1]+=r.pts[1];st.g.forEach((x,p)=>tg[p]+=+x[i]||0)}
+let ew=[];for(let i=0;i<18&&!ew.length;i++)st.g.forEach((x,p)=>{if(x[i]>0&&x[i]<=P[i]-2&&!ew.includes(p>>1))ew.push(p>>1)});
+const on=tp[0]+tp[1]>0||ew.length>0;
+$('sum2').innerHTML=[0,1].map(k=>{const rk=ew.length?(ew.includes(k)?1:2):tp[k]>=tp[1-k]?1:2;return`<div class="${on?'r'+rk:''}"><span class="tp"><span class="nm">${TM[k]}</span>${on?'<span class="ps" aria-label="Posición '+rk+'">'+rk+'</span>':''}</span><b>${tp[k]}</b><span class="sm">${esc(n[k*2])} ${tg[k*2]} · ${esc(n[k*2+1])} ${tg[k*2+1]} golpes${ew.length&&ew.includes(k)?'<br>Ganó por águila':''}</span></div>`}).join('');
+const qs=[0,1,2,3].filter(p=>st.vj[p]>0).map(p=>n[p]+' '+st.vj[p]);
+$('vref2').textContent='Se juega '+{ida:'ida (1 al 9)',vuelta:'vuelta (10 al 18)','18':'18 hoyos'}[st.tr]+'. Golpes de ventaja: '+(qs.length?qs.join(', '):'ninguno')+'. Se aplican en los hoyos más difíciles según el handicap (punto amarillo en la casilla).';
+if(!sh.hidden)fill()}
+const sh=$('sh2'),bk=$('bk2');let cur=0;
+function seg(el,key){const n=nm();el.innerHTML=[['-1','Nadie'],...n.map((x,p)=>[''+p,x])].map(([v,x])=>`<button type="button" data-v="${v}" aria-pressed="${st[key][cur]==+v}">${esc(x)}</button>`).join('')}
+function fill(){const n=nm(),s=str(cur),r=hole(cur);
+$('shT2').innerHTML=`Hoyo ${cur+1} <span>· par ${P[cur]}</span>`;
+$('shP2').innerHTML=[0,1,2,3].map(p=>`${p%2?'':'<h3>Equipo '+TM[p>>1]+'</h3>'}<div class="pr"><span class="nm">${esc(n[p])}${s[p]?' <span class="vt2">· −'+s[p]+' golpe'+(s[p]>1?'s':'')+'</span>':''}</span><div class="st"><button type="button" data-p="${p}" data-d="-1" aria-label="Restar golpe a ${esc(n[p])}">−</button><span class="v">${st.g[p][cur]||'–'}</span><button type="button" data-p="${p}" data-d="1" aria-label="Sumar golpe a ${esc(n[p])}">+</button></div></div>`).join('');
+seg($('sLD2'),'ld');seg($('sAP2'),'ap');
+$('sb2').innerHTML=[0,1].map(k=>`<div><b>${TM[k]}: ${r.pts[k]} pts</b>${r.why[k].length?r.why[k].join(', '):(r.full?'Sin puntos':'Faltan golpes')}</div>`).join('')}
+$('mn2').addEventListener('click',e=>{const t=e.target.closest('tr.hr');if(!t)return;cur=+t.dataset.i;fill();sh.hidden=false;bk.hidden=false});
+const close=()=>{sh.hidden=true;bk.hidden=true};$('ok2').onclick=close;bk.onclick=close;
+$('shP2').addEventListener('click',e=>{const b=e.target.closest('button[data-p]');if(!b)return;const p=+b.dataset.p,d=+b.dataset.d;let g=st.g[p][cur];if(!g)g=d>0?P[cur]:0;else{g+=d;if(g<1)g=0;if(g>15)g=15}st.g[p][cur]=g;save();draw()});
+for(const [id,key] of [['sLD2','ld'],['sAP2','ap']])$(id).addEventListener('click',e=>{const b=e.target.closest('button[data-v]');if(!b)return;st[key][cur]=+b.dataset.v;save();draw()});
+const fj=$('fj2');
+$('cj2').onclick=()=>{[0,1,2,3].forEach(k=>$('w'+k).value=st.nm[k]);[0,1,2,3].forEach(p=>$('u'+p).value=st.vj[p]||0);$('tr2').value=st.tr;lab();fj.hidden=false};
+const lab=()=>[0,1,2,3].forEach(p=>$('lu'+p).textContent=$('w'+p).value.trim()||'Jug. '+(p+1));
+fj.addEventListener('input',lab);
+$('xj2').onclick=()=>fj.hidden=true;
+$('dn2').onclick=()=>window.dictNames&&window.dictNames(['w0','w1','w2','w3']);
+fj.onsubmit=e=>{e.preventDefault();const v=[0,1,2,3].map(k=>$('w'+k).value.trim().slice(0,14));if(v.some(x=>!x))return;st.nm=v;st.vj=[0,1,2,3].map(p=>Math.max(0,Math.min(36,Math.floor(+$('u'+p).value||0))));st.tr=$('tr2').value;save();fj.hidden=true;draw()};
+const conf=$('conf2');$('rst2').onclick=()=>conf.hidden=false;$('no2').onclick=()=>conf.hidden=true;
+conf.addEventListener('click',e=>{const sb=e.target.closest('.si');if(!sb)return;if(db0){const at=Date.now();st.g.forEach((a,p)=>{const pg=a.filter(x=>x>0);if(!pg.length)return;const id='r'+at+'-d'+p;db0.doc('historial/'+id).set({at,id,golpes:pg.reduce((x,y)=>x+y,0),hoyos:pg.length,nombre:st.nm[p]||'Jug. '+(p+1),modo:'2 contra 2'}).catch(()=>{})})}st=blank(st);st.tr=sb.dataset.tr;save();conf.hidden=true;draw()});
+const M=[['420','m420'],['22','m22']];
+function setM(m){M.forEach(([k,id])=>{const el=$(id);if(el)el.hidden=k!=m});document.querySelectorAll('#modo button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m==m));try{localStorage.setItem('campochico-modo',m)}catch(e){}}
+$('modo').addEventListener('click',e=>{const b=e.target.closest('button[data-m]');if(b){setM(b.dataset.m);scrollTo(0,0)}});
+let m0='420';try{m0=localStorage.getItem('campochico-modo')||'420'}catch(e){}setM(m0=='22'?'22':'420');
+const W={un:1,uno:1,una:1,dos:2,tres:3,cuatro:4,cinco:5,seis:6,siete:7,ocho:8,nueve:9,diez:10,once:11,doce:12,trece:13,catorce:14,quince:15,dieciseis:16,diecisiete:17,dieciocho:18};
+const num=w=>/^\d+$/.test(w)?+w:(W[w]??null);
+function parse(txt){
+let s=nz(txt);
+s=s.replace(/doble bog[a-z]*/g,' dbl ').replace(/triple bog[a-z]*/g,' tpl ').replace(/long ?dr[a-z]*/g,' ld ').replace(/\ba ?p+ro[a-z]*/g,' ap ').replace(/\bjugador (uno|un|1|dos|2|tres|3|cuatro|4)\b/g,(m,a)=>' j'+({uno:0,un:0,'1':0,dos:1,'2':1,tres:2,'3':2,cuatro:3,'4':3}[a])+' ');
+const w=s.split(/\s+/).filter(Boolean);
+let h=-1;const k=w.findIndex(x=>x=='hoyo'||x=='hoyos');
+if(k>=0){let m=k+1;while(m<w.length&&['numero','nro','el','del','n'].includes(w[m]))m++;const v=m<w.length?num(w[m]):null;if(!v||v>18)return{err:'no entendí el número de hoyo'};h=v-1;w.splice(k,m-k+1)}
+else{const t0={ida:[0,9],vuelta:[9,18],'18':[0,18]}[st.tr]||[0,9];for(let i=t0[0];i<t0[1];i++){if(st.g.some(x=>!x[i])){h=i;break}}if(h<0)return{err:'decí el número de hoyo'}}
+const p=P[h],sc={},bo={},dyn=nm().map(x=>nz(x).split(/\s+/)[0]),AL={pepto:'peto',petro:'peto',petto:'peto',pichy:'pichi',pachy:'pachi',paci:'pachi',patchi:'pachi',potes:'pote'};let mode=null,who=null;
+for(const x of w){
+if(x=='ld'||x=='ap'){mode=x;who=null;continue}
+const jm=/^j([0-3])$/.exec(x),di=dyn.indexOf(x),j=jm?+jm[1]:di>=0?di:(x in AL?dyn.indexOf(AL[x]):-1);
+if(j>=0){if(mode){bo[mode]=j;mode=null;continue}who=j;continue}
+if(who==null)continue;
+let v=null;
+if(x=='par')v=p;else if(/^(bird|verdi|berdi|birdi)/.test(x))v=p-1;else if(/^(eagle|aguila|igle)/.test(x))v=p-2;else if(/^bog/.test(x))v=p+1;else if(x=='dbl')v=p+2;else if(x=='tpl')v=p+3;else v=num(x);
+if(v&&v>0&&v<16&&sc[who]==null){sc[who]=v;who=null}}
+if(!Object.keys(sc).length&&!Object.keys(bo).length)return{err:'no encontré golpes'};
+return{h,sc,bo}}
+let prev=null;const fb=(t,u,ms)=>window.fbShow&&window.fbShow(t,u,ms);
+window.apply22=txt=>{if($('m22').hidden)return false;const r=parse(txt),n=nm();
+if(r.err){fb('No entendí "'+txt+'" ('+r.err+'). Probá: hoyo 3, '+n[0]+' 4, '+n[1]+' 5, '+n[2]+' 4, '+n[3]+' 6',false,14000);return true}
+prev=JSON.parse(JSON.stringify(st));for(const j in r.sc)st.g[j][r.h]=r.sc[j];if('ld' in r.bo)st.ld[r.h]=r.bo.ld;if('ap' in r.bo)st.ap[r.h]=r.bo.ap;save();draw();
+const b=[];if(st.ld[r.h]>=0)b.push('long drive '+n[st.ld[r.h]]);if(st.ap[r.h]>=0)b.push('approach '+n[st.ap[r.h]]);
+fb('Guardado hoyo '+(r.h+1)+': '+n.map((x,p)=>x+' '+(st.g[p][r.h]||'–')).join(', ')+(b.length?' · '+b.join(', '):''),true,14000);return true};
+const ub=$('undo');if(ub){const o=ub.onclick;ub.onclick=e=>{if(!$('m22').hidden){if(prev){st=prev;prev=null;save();draw();fb('Deshecho',false)}}else if(o)o(e)}}
+window.parse22=parse;
+draw();
+if(self.claude&&claude.use)claude.use("db").then(db=>db&&window.cardKey().then(k=>[db,k])).then(x=>{if(!x)return;const db=x[0];db0=db;dbDoc=db.doc("tarjetas/"+x[1]+"_22");
+dbDoc.onSnapshot(sn=>{if(sn.metadata&&sn.metadata.fromCache&&!sn.exists)return;
+if(sn.exists){const d=fix(sn.data());if(d&&d.g&&!Array.isArray(d.g))d.g=[0,1,2,3].map(p=>d.g['p'+p]);if(valid(d)){st={g:d.g.map(a=>a.map(x=>+x||0)),ld:d.ld.map(x=>+x),ap:d.ap.map(x=>+x),nm:d.nm.map(x=>String(x).slice(0,14)),vj:d.vj.map(x=>Math.max(0,Math.min(36,Math.floor(+x||0)))),tr:['ida','vuelta','18'].includes(d.tr)?d.tr:'ida'};try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}draw()}}
+ready=true;if(!sn.exists)window.cardMig(db,dbDoc,"rondas/dos",save)},()=>{})}).catch(()=>{});
+}
+</script>
+<style>
+#cancha{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding-bottom:2px}
+#cancha label{color:var(--mute);font-size:14px;font-weight:600}
+#cs{flex:1 1 150px;min-height:44px;border:1px solid var(--line);border-radius:10px;font:16px Figtree,sans-serif;padding:0 10px;background:var(--card);color:var(--ink)}
+#cancha button{flex:1 1 auto;padding:0 12px}
+#cp{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;margin:10px auto 0;max-width:620px;width:calc(100% - 20px);padding:12px;display:grid;gap:10px;font-size:15px;line-height:1.4}
+#cp[hidden]{display:none}
+#cp p{margin:0}
+#cp input{font:16px Figtree,sans-serif;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);min-height:44px;width:100%}
+#cp .sc{overflow-x:auto}
+#cp table{margin:0;table-layout:auto;min-width:100%}
+#cp td,#cp th{padding:2px}
+#cp td input{width:44px;padding:4px;text-align:center;min-height:40px}
+#cp .bt{display:flex;flex-wrap:wrap;gap:8px}
+#cp .bt button{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:10px;padding:10px 14px;font-weight:600;font-size:15px;min-height:44px}
+#cp .bt button.pr2{background:var(--g);border-color:var(--g);color:#fff}
+#cp a{color:var(--g);overflow-wrap:anywhere}
+#m420 main,#mn2{display:flex;flex-wrap:wrap;column-gap:8px;align-content:flex-start}
+#m420 main>*,#mn2>*{flex:1 1 100%;order:5}
+#m420 main>.reset:has(#rst),#mn2>.reset:has(#rst2){order:1;flex:0 1 auto;margin-top:10px}
+#m420 main>.reset:has(#cj),#mn2>.reset:has(#cj2){order:2;flex:0 1 auto;margin-top:10px}
+#fj,#fj2{order:3!important}
+#t1,#t2,#t21,#t22{order:4!important}
+</style>
+<script>
+{
+const $=i=>document.getElementById(i);
+const esc=x=>String(x).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const CC={id:'campo-chico',nombre:'Campo Chico',P:[4,4,5,3,5,4,4,3,4,4,3,4,4,4,3,5,5,4],K:[4,10,8,14,18,16,2,12,6,1,13,3,7,5,17,15,9,11]};
+const ok=d=>d&&typeof d.nombre=='string'&&Array.isArray(d.P)&&d.P.length==18&&d.P.every(x=>Number.isInteger(+x)&&x>=3&&x<=6)&&Array.isArray(d.K)&&d.K.length==18&&d.K.map(Number).sort((a,b)=>a-b).every((x,i)=>x==i+1);
+const slug=s=>String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,40)||'cancha';
+let list=[CC],cur=CC,db=null,sm=null,pend=null,want=null;
+const LK='campochico-cancha';
+try{const s=JSON.parse(localStorage.getItem(LK));if(s&&Array.isArray(s.list))list=[CC,...s.list.filter(c=>ok(c)&&c.id!=CC.id)];if(s&&s.cur)cur=list.find(c=>c.id==s.cur)||CC}catch(e){}
+const keep=()=>{try{localStorage.setItem(LK,JSON.stringify({list:list.filter(c=>c.id!=CC.id),cur:cur.id}))}catch(e){}};
+function fillSel(){const s=$('cs');s.innerHTML='';list.forEach(c=>{const o=document.createElement('option');o.value=c.id;o.textContent=c.nombre;s.append(o)});s.value=cur.id}
+function apply(c){cur=c;document.querySelectorAll('.cn').forEach(e=>e.textContent=c.nombre);dispatchEvent(new CustomEvent('cancha',{detail:{P:c.P.map(Number),K:c.K.map(Number)}}));fillSel();keep()}
+$('cs').onchange=()=>{const c=list.find(x=>x.id==$('cs').value);if(!c)return;apply(c);if(db)db.doc('config/cancha').set({id:c.id}).catch(()=>{})};
+const cp=$('cp');
+function msg(t){cp.hidden=false;cp.scrollIntoView({block:'nearest'});cp.innerHTML='';const p=document.createElement('p');p.textContent=t;cp.append(p);const b=document.createElement('div');b.className='bt';b.innerHTML='<button type="button" id="cpx">Cerrar</button>';cp.append(b);$('cpx').onclick=()=>cp.hidden=true}
+function preview(d,src){pend=d;cp.hidden=false;cp.scrollIntoView({block:'nearest'});
+cp.innerHTML=`<p><b>Revisá la tarjeta antes de guardarla.</b> Podés corregir cualquier número.</p><label>Nombre de la cancha<input id="cpn" maxlength="40"></label><div class="sc"><table><tr><th>Hoyo</th>${d.P.map((_,i)=>`<th>${i+1}</th>`).join('')}</tr><tr><th>Par</th>${d.P.map((x,i)=>`<td><input id="cpp${i}" type="number" inputmode="numeric" min="3" max="6" value="${+x}"></td>`).join('')}</tr><tr><th>Hcp</th>${d.K.map((x,i)=>`<td><input id="cpk${i}" type="number" inputmode="numeric" min="1" max="18" value="${+x}"></td>`).join('')}</tr></table></div><p id="cpe"></p><div class="bt"><button type="button" class="pr2" id="cpg">Guardar cancha</button><button type="button" id="cpx">Cancelar</button></div>`;
+$('cpn').value=d.nombre||'';
+if(src&&src.length){const p=document.createElement('p');p.textContent='Fuentes: ';src.filter(s=>/^https?:\/\//.test(s.url||s)).slice(0,3).forEach((s,i)=>{const a=document.createElement('a');a.href=s.url||s;a.textContent=s.title||s.url||s;a.target='_blank';a.rel='noopener';if(i)p.append(' · ');p.append(a)});cp.insertBefore(p,$('cpe'))}
+$('cpx').onclick=()=>cp.hidden=true;
+$('cpg').onclick=()=>{const c={nombre:$('cpn').value.trim().slice(0,40),P:d.P.map((_,i)=>+$('cpp'+i).value),K:d.K.map((_,i)=>+$('cpk'+i).value)};
+if(!c.nombre){$('cpe').textContent='Falta el nombre de la cancha.';return}
+if(!ok(c)){$('cpe').textContent='Revisá los números: el par va de 3 a 6 y el handicap de los hoyos tiene que tener del 1 al 18 sin repetir.';return}
+c.id=slug(c.nombre);list=[...list.filter(x=>x.id!=c.id),c];apply(c);cp.hidden=true;
+if(db){db.doc('canchas/'+c.id).set({...c,at:Date.now()}).catch(()=>{});db.doc('config/cancha').set({id:c.id}).catch(()=>{})}}}
+const parse=t=>{const m=String(t).match(/\{[\s\S]*\}/);if(!m)return null;try{return JSON.parse(m[0])}catch(e){return null}};
+const norm=j=>j&&!j.error&&Array.isArray(j.par)&&Array.isArray(j.hcp)&&j.par.length==18&&j.hcp.length==18?{nombre:String(j.nombre||''),P:j.par.map(Number),K:j.hcp.map(Number)}:null;
+const FMT='Respondé solo con JSON, sin texto extra: {"nombre":"nombre de la cancha","par":[18 números, hoyo 1 al 18],"hcp":[18 números, el handicap o índice de dificultad de cada hoyo, del 1 al 18 sin repetir]';
+$('cf').onclick=()=>{if(!sm){msg('No puedo leer fotos en este momento.');return}$('cfile').click()};
+$('cfile').onchange=async()=>{const f=$('cfile').files[0];$('cfile').value='';if(!f)return;msg('Leyendo la tarjeta…');
+try{const r=await sm('Esta es una foto de la tarjeta de score de una cancha de golf. Leé el nombre de la cancha, el par de cada uno de los 18 hoyos y el handicap de cada hoyo (índice de dificultad del 1 al 18). Si hay varias filas de handicap, usá la de caballeros. Si la tarjeta es de 9 hoyos, repetí los 9 para la vuelta y en el handicap usá los impares para la ida y los pares para la vuelta. '+FMT+'}. Si no se puede leer, respondé {"error":"motivo"}.',{images:[f],modelTier:'default'});
+const j=parse(r.text),d=norm(j);if(d)preview(d);else msg('No pude leer bien la tarjeta'+(j&&j.error?': '+j.error:'')+'. Probá con otra foto, más derecha y con buena luz.')}
+catch(e){msg(e&&e.code=='not_granted'?'No tengo permiso para leer la foto.':'No pude leer la foto. Probá de nuevo en un rato.')}};
+$('cb').onclick=()=>{if(!sm){msg('No puedo buscar canchas en este momento.');return}cp.hidden=false;
+cp.innerHTML='<label>¿En qué cancha estás?<input id="cq" maxlength="60" placeholder="Nombre de la cancha y ciudad"></label><div class="bt"><button type="button" class="pr2" id="cqg">Buscar tarjeta</button><button type="button" id="cpx">Cancelar</button></div>';
+$('cpx').onclick=()=>cp.hidden=true;cp.scrollIntoView({block:'nearest'});$('cq').focus();
+const go=async()=>{const q=$('cq').value.trim();if(!q)return;msg('Buscando la tarjeta de '+q+'…');
+try{const r=await sm('Buscá en internet la tarjeta de score oficial de la cancha de golf "'+q+'". Necesito el par y el handicap (índice de dificultad) de cada uno de los 18 hoyos. Usá preferentemente la web del club o sitios de tarjetas de golf. '+FMT+',"fuentes":["urls usadas"]}. Si no la encontrás con certeza, respondé {"error":"motivo"}.',{webSearch:true,modelTier:'default'});
+const j=parse(r.text),d=norm(j);if(d){if(!d.nombre)d.nombre=q;preview(d,(r.sources&&r.sources.length?r.sources:(j.fuentes||[])))}else msg('No encontré la tarjeta de '+q+(j&&j.error?': '+j.error:'')+'. Si tenés la foto, cargala con Foto de tarjeta.')}
+catch(e){msg(e&&e.code=='not_granted'?'No tengo permiso para buscar.':'No pude buscar ahora. Probá de nuevo en un rato.')}};
+$('cqg').onclick=go;$('cq').onkeydown=e=>{if(e.key=='Enter')go()}};
+fillSel();if(cur.id!=CC.id)setTimeout(()=>apply(cur));else document.querySelectorAll('.cn').forEach(e=>e.textContent=cur.nombre);
+if(self.claude&&claude.use){
+claude.use('sample').then(s=>{sm=s}).catch(()=>{});
+claude.use('db').then(d=>{if(!d)return;db=d;
+d.collection('canchas').onSnapshot(q=>{const l=[];q.docs.forEach(x=>{const v=x.data();if(ok(v)&&v.id&&v.id!=CC.id)l.push({id:String(v.id),nombre:String(v.nombre).slice(0,40),P:v.P.map(Number),K:v.K.map(Number)})});list=[CC,...l];const c=list.find(x=>x.id==(want||cur.id));if(c&&c!==cur)apply(c);else fillSel();keep()},()=>{});
+d.doc('config/cancha').onSnapshot(sn=>{const v=sn.exists?sn.data():null;if(v&&v.id)want=String(v.id);if(v&&v.id&&v.id!=cur.id){const c=list.find(x=>x.id==v.id);if(c)apply(c)}},()=>{})}).catch(()=>{})}
+}
+</script>
+
+</body>
+</html>
