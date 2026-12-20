@@ -4,9 +4,10 @@
 <script>
 /* Versión para usar sin Claude: guarda todo en este teléfono y usa el dictado del navegador. */
 if(!window.claude){(function(){
-window.addEventListener('error',e=>{try{const f=document.getElementById('fb'),t=document.getElementById('fbt');if(f&&t){t.textContent='Error: '+(e.message||'')+' (mandale captura a Claude)';f.hidden=false}}catch(x){}});const VER=20;if(location.protocol.startsWith('http'))fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(j&&+j.v>VER){const k='upd'+j.v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1')}catch(e){}location.replace(location.pathname+'?v='+j.v)}}).catch(()=>{});
+window.addEventListener('error',e=>{try{const f=document.getElementById('fb'),t=document.getElementById('fbt');if(f&&t){t.textContent='Error: '+(e.message||'')+' (mandale captura a Claude)';f.hidden=false}}catch(x){}});const VER=21;if(location.protocol.startsWith('http'))fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(j&&+j.v>VER){const k='upd'+j.v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1')}catch(e){}location.replace(location.pathname+'?v='+j.v)}}).catch(()=>{});
 document.documentElement.dataset.theme='dark';
 document.write('<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@300;900&display=swap" rel="stylesheet"><style>td.par,tr.hr:nth-child(even) td.par,tr.hr.cur td.par,tr.hr.cur:nth-child(even) td.par{background:light-dark(#dfe8e2,#08120c)!important;font-weight:300!important;color:var(--mute)}td.h b{font-weight:900!important;font-size:19px}</style>');
+try{if(localStorage.getItem('campochico-hist')==null)localStorage.setItem('campochico-hist','peto')}catch(e){}
 const KEY='pichiei-datos';let all={};try{all=JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch(e){all={}}
 const subs=new Set();const persist=()=>{try{localStorage.setItem(KEY,JSON.stringify(all))}catch(e){}};
 const fire=()=>setTimeout(()=>subs.forEach(f=>{try{f()}catch(e){}}),0);
@@ -75,6 +76,22 @@ acts('rst','cj','conf');acts('rst2','cj2','conf2');
 compact('fj',['n0','n1','n2'],['v0','v1','v2'],['1','2','3']);
 compact('fj2',['w0','w1','w2','w3'],['u0','u1','u2','u3'],['Blanco','Blanco','Verde','Verde']);
 const top=id=>setTimeout(()=>{const f=$i(id);if(f&&!f.hidden)f.scrollIntoView({block:'start',behavior:'smooth'})},50);
+
+(function(){const H=$i('hist'),sel=$i('hsel'),hdn=$i('hdn');if(!H||!sel)return;const sum=document.createElement('p');sum.id='hsum';sum.style.cssText='margin:4px 0 8px;font-size:16px;font-weight:600;color:var(--ink)';H.querySelector('h2').after(sum);
+ const bk=document.createElement('button');bk.type='button';bk.id='hbk';bk.textContent='Respaldo';if(hdn)hdn.after(bk);
+ const rows=()=>Object.keys(all).filter(k=>k.startsWith('historial/')).map(k=>all[k]).filter(v=>v&&+v.golpes>0).sort((a,b)=>b.at-a.at);
+ const nm=v=>String(v.nombre||'Peto');
+ const upd=()=>{const y=new Date().getFullYear(),v=sel.value,r=rows().filter(x=>new Date(+x.at).getFullYear()==y&&(!v||nrm(nm(x)).trim()==v));
+  const g=r.reduce((a,x)=>a+(+x.golpes||0),0),n9=r.filter(x=>+x.hoyos<=9).length,n18=r.length-n9;
+  sum.textContent=r.length?`${y}: ${r.length} ${r.length==1?'ronda':'rondas'} · ${g} golpes en total`+(n9&&n18?` (${n9} de 9 hoyos y ${n18} de 18)`:''):`${y}: sin rondas todavía`};
+ sel.addEventListener('change',()=>setTimeout(upd,0));new MutationObserver(()=>setTimeout(upd,0)).observe($i('hl'),{childList:true});upd();
+ bk.onclick=async()=>{const fb=window.fbShow||(()=>{});const r=rows();if(!r.length){fb('Todavía no hay rondas para respaldar.',false);return}
+  const q=x=>'"'+String(x).replace(/"/g,'""')+'"';const d=x=>{const t=new Date(+x);return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0')};
+  const csv='\ufeff'+['Fecha,Jugador,Modalidad,Hoyos,Golpes',...r.map(x=>[d(x.at),q(nm(x)),q(x.modo||'4-2-0'),+x.hoyos||0,+x.golpes].join(','))].join('\r\n');
+  const name='tarjetas-golf-respaldo-'+d(Date.now())+'.csv';const f=new File([csv],name,{type:'text/csv'});
+  try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'Respaldo Tarjetas Golf'});fb('Respaldo listo ✓',false);return}}catch(e){if(e&&e.name=='AbortError')return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);fb('Respaldo descargado: '+name+' ✓ (está en Descargas)',false,8000)};
+})();
 const c1=$i('cj'),c2=$i('cj2');
 if(c1)c1.addEventListener('click',()=>top('fj'));if(c1)c1.addEventListener('click',()=>setTimeout(()=>autoJ(['n0','n1','n2'],['v0','v1','v2'],'fj'),0));
 if(c2)c2.addEventListener('click',()=>top('fj2'));if(c2)c2.addEventListener('click',()=>setTimeout(()=>autoJ(['w0','w1','w2','w3'],['u0','u1','u2','u3'],'fj2'),0));
@@ -84,7 +101,7 @@ const sst=document.createElement('style');sst.textContent='#conf .si.sel,#conf2 
  C.addEventListener('click',e=>{const b=e.target.closest('.si');if(!b)return;mark(b.dataset.tr);setTimeout(()=>{C.hidden=false;(window.fbShow||(()=>{}))('Ronda nueva: todo en blanco ✓ Se juega '+b.textContent.trim()+'.',false,5000)},0)});
  R.addEventListener('click',()=>setTimeout(()=>{let tr='ida';try{tr=(JSON.parse(localStorage.getItem(k))||{}).tr||'ida'}catch(e){}const b=C.querySelector('.si[data-tr="'+tr+'"]')||C.querySelector('.si');if(b)b.click()},0))});
 ['fj','fj2'].forEach(id=>{const f=$i(id);if(f)f.addEventListener('submit',()=>setTimeout(()=>(window.fbShow||(()=>{}))('Guardado ✓',false,4000),0))});
-const vv=document.createElement('p');vv.id='ver';vv.textContent='Versión 20';vv.style.cssText='text-align:center;color:var(--mute);font-size:13px;margin:8px 0 96px';document.body.appendChild(vv);['cf','cb'].forEach(id=>{const e=document.getElementById(id);if(e)e.style.display='none'})});
+const vv=document.createElement('p');vv.id='ver';vv.textContent='Versión 21';vv.style.cssText='text-align:center;color:var(--mute);font-size:13px;margin:8px 0 96px';document.body.appendChild(vv);['cf','cb'].forEach(id=>{const e=document.getElementById(id);if(e)e.style.display='none'})});
 })()}
 </script>
 
